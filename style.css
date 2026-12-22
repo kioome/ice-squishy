@@ -247,7 +247,6 @@ img { max-width: 100%; }
   opacity: .3;
 }
 .arena.has-frozen-object .ice-image { visibility: hidden; }
-.squeeze-dents { position: absolute; inset: 0; pointer-events: none; }
 .bag-image {
   position: absolute;
   display: none;

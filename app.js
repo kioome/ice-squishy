@@ -129,18 +129,9 @@ let initialPinchDistance = 0;
 function drawDeformation(points, intensity) {
   if (!points.length || intensity <= .002) {
     iceBody.style.filter = "";
-    $("squeeze-dents").style.background = "";
     $("bag-wrinkles").style.background = "";
     return;
   }
-  $("squeeze-dents").style.background = points.map(point => {
-    const depth = Math.min(1, point.strength * intensity);
-    return `radial-gradient(ellipse 19% 16% at ${point.x * 100}% ${point.y * 100}%,
-      rgba(22, 63, 94, ${.48 * depth}) 0%,
-      rgba(37, 93, 125, ${.32 * depth}) 33%,
-      rgba(180, 224, 241, ${.25 * depth}) 57%,
-      rgba(255, 255, 255, ${.42 * depth}) 68%, transparent 78%)`;
-  }).join(",");
   $("bag-wrinkles").style.background = points.map(point => {
     const x = (point.x + .18) / 1.36 * 100;
     const y = (point.y + .18) / 1.36 * 100;
@@ -159,8 +150,8 @@ function drawDeformation(points, intensity) {
         const distance = dx * dx + dy * dy;
         const influence = Math.exp(-distance / .018) * intensity * point.strength;
         // Sampling away from the fingertip pulls the surface into a local dimple.
-        red += dx * influence * 780;
-        green += dy * influence * 780;
+        red += dx * influence * 500;
+        green += dy * influence * 500;
         // Move the nearby edge inward and let the surface around it bulge.
         const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
         const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
