@@ -1,7 +1,7 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js";
 import { listItems, saveItem, deleteItem } from "./library.js?v=5";
-import { createFrozenImage } from "./freeze-image.js";
+import { createFrozenImage } from "./freeze-image.js?v=6";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -38,7 +38,7 @@ const effects = $("effects");
 const hammerTool = $("hammer-tool");
 const hint = $("stage-hint");
 const materials = {
-  ice: { name: "透明冰块" },
+  ice: { name: "冰块" },
   strawberry: { name: "草莓冰块", image: "./assets/strawberry.webp", frozenImage: "./assets/strawberry-frost-v2.webp" },
   grape: { name: "青提冰块", image: "./assets/grape.webp", frozenImage: "./assets/frozen-grape.webp" },
   apple: { name: "苹果冰块", image: "./assets/red-apple.webp", frozenImage: "./assets/frozen-apple.webp" },
