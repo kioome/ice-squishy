@@ -1,7 +1,7 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
-import { createFrozenImage } from "./freeze-image.js?v=6";
+import { createFrozenImage } from "./freeze-image.js?v=8";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -240,6 +240,7 @@ function freeze(item, announce = true) {
   $("frozen-object").hidden = !material.image;
   arena.classList.toggle("has-frozen-object", Boolean(material.image));
   arena.classList.toggle("has-frozen-image", Boolean(material.frozenImage));
+  arena.classList.toggle("has-custom-frozen", item.startsWith("custom-") && Boolean(material.frozenImage));
   if (material.image) {
     filling.src = material.frozenImage || material.image;
     $("frozen-object").style.setProperty("--frozen-mask", 'url("' + material.image + '")');
@@ -646,6 +647,7 @@ async function refreshLibrary() {
       const frozenImage = current.frozenImage || current.image;
       $("frozen-filling").src = frozenImage;
       arena.classList.toggle("has-frozen-image", Boolean(current.frozenImage));
+      arena.classList.toggle("has-custom-frozen", Boolean(current.frozenImage));
       $("cracks").style.setProperty("--crack-mask", 'url("' + frozenImage + '")');
       $("cracks").style.setProperty("--crack-size", current.frozenImage ? "88%" : "78%");
       $("frozen-object").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');

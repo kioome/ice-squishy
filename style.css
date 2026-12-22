@@ -239,6 +239,7 @@ img { max-width: 100%; }
   mix-blend-mode: normal;
   opacity: .7;
 }
+.arena.has-custom-frozen .filling-glints { opacity: .22; }
 .arena.has-frozen-object:not(.has-frozen-image) .filling-glints {
   background: radial-gradient(ellipse at 18% 20%, #edfaffb0 0%, #f5fcff70 19%, transparent 42%),
     radial-gradient(ellipse at 83% 86%, #edfaff9c 0%, #f5fcff5c 17%, transparent 40%),

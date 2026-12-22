@@ -135,10 +135,25 @@ function makeIceMask(subject) {
       const belowRight = smoothPixels.data[((y + 5) * size + x + 5) * 4 + 3] / 255;
       const edge = Math.abs(aboveLeft - belowRight) * alpha;
       const light = Math.max(0, belowRight - aboveLeft);
-      rimPixels.data[i] = 215 + light * 40;
-      rimPixels.data[i + 1] = 240 + light * 15;
-      rimPixels.data[i + 2] = 255;
-      rimPixels.data[i + 3] = Math.min(230, edge * 140 + light * alpha * 90);
+      const edgeDepth = shellWidth - distance[pixelIndex];
+      const onIce = distance[pixelIndex] > 1 && edgeDepth > 0;
+      const grainValue = grainValues[i] / 255;
+      const variation = .68 + .32 * Math.sin(x * .071 + y * .039);
+      const bandOffset = (grainValue - .5) * 4 + Math.sin(x * .036 - y * .021) * 2;
+      const darkBand = onIce
+        ? (Math.exp(-(((edgeDepth - 2 - bandOffset) / 3) ** 2)) * .2
+          + Math.exp(-(((edgeDepth - 11 - bandOffset) / 5) ** 2)) * .13) * alpha * variation
+        : 0;
+      const lightBand = onIce
+        ? Math.exp(-(((edgeDepth - 5 - bandOffset) / 3) ** 2)) * .32 * alpha * (.55 + .45 * grainValue)
+        : 0;
+      const shine = Math.min(.7, lightBand + light * alpha * .13 + edge * .08);
+      const total = Math.min(.86, darkBand + shine);
+      const whiteMix = total > 0 ? shine / (darkBand + shine) : 0;
+      rimPixels.data[i] = 79 + whiteMix * 176;
+      rimPixels.data[i + 1] = 112 + whiteMix * 143;
+      rimPixels.data[i + 2] = 130 + whiteMix * 125;
+      rimPixels.data[i + 3] = total * 255;
 
       const sourceAlpha = source.data[i + 3] / 255;
       const softAlpha = softSubjectPixels[i + 3] / 255;
@@ -146,9 +161,9 @@ function makeIceMask(subject) {
       const outerIce = Math.max(0, Math.min(1, (distance[pixelIndex] - 2) / 24));
       const topLeft = Math.exp(-((x - 100) ** 2 + (y - 105) ** 2) / 44000);
       const bottomRight = Math.exp(-((x - 405) ** 2 + (y - 410) ** 2) / 44000);
-      const region = .3 + .7 * Math.max(topLeft, bottomRight);
+      const region = .08 + .92 * Math.max(topLeft, bottomRight);
       const texture = .35 + .65 * grainValues[i] / 255;
-      const coverage = Math.min(.82, (outerIce * .95 + aroundSubject * .85) * region * texture);
+      const coverage = Math.min(.3, (outerIce * .34 + aroundSubject * .36) * region * texture);
       frostPixels.data[i] = 237;
       frostPixels.data[i + 1] = 249;
       frostPixels.data[i + 2] = 255;
@@ -179,18 +194,35 @@ export async function createFrozenImage(blob) {
   const { mask, rim, frost } = makeIceMask(subject);
   const ice = canvas();
   const iceContext = ice.getContext("2d");
-  iceContext.fillStyle = "rgba(191, 226, 238, .34)";
+  iceContext.fillStyle = "rgba(205, 231, 239, .12)";
   iceContext.fillRect(0, 0, size, size);
+  // A softened, enlarged echo of the subject gives the surrounding ice a
+  // little of the refraction visible at a thick transparent edge.
+  iceContext.save();
   iceContext.globalAlpha = .3;
+  iceContext.filter = "blur(5px)";
+  iceContext.translate(size / 2, size / 2);
+  iceContext.scale(1.16, 1.16);
+  iceContext.drawImage(subject, -size / 2, -size / 2);
+  iceContext.restore();
+  iceContext.globalAlpha = .2;
   iceContext.drawImage(texture, 0, 0, size, size);
   iceContext.globalAlpha = 1;
   maskLayer(ice, mask);
 
   const surface = canvas();
   const surfaceContext = surface.getContext("2d");
-  surfaceContext.globalAlpha = .18;
+  surfaceContext.globalAlpha = .1;
   surfaceContext.drawImage(texture, 0, 0, size, size);
   surfaceContext.globalAlpha = 1;
+  const reflection = surfaceContext.createLinearGradient(0, 0, size, size);
+  reflection.addColorStop(0, "rgba(255, 255, 255, .03)");
+  reflection.addColorStop(.28, "rgba(255, 255, 255, .04)");
+  reflection.addColorStop(.34, "rgba(255, 255, 255, .2)");
+  reflection.addColorStop(.38, "rgba(255, 255, 255, .04)");
+  reflection.addColorStop(1, "rgba(255, 255, 255, .02)");
+  surfaceContext.fillStyle = reflection;
+  surfaceContext.fillRect(0, 0, size, size);
   // Small translucent air bubbles add depth without hiding the subject.
   for (let i = 0; i < 16; i++) {
     const x = 48 + ((i * 137 + 21) % 416);
