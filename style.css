@@ -260,6 +260,8 @@ img { max-width: 100%; }
   mix-blend-mode: normal;
   filter: drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438);
 }
+ .bag-wrinkles { display: none; position: absolute; inset: -18%; pointer-events: none; mix-blend-mode: screen; }
+.arena.is-bagged .bag-wrinkles { display: block; }
 .arena.is-bagged .bag-image { display: block; animation: bag-on .35s ease-out both; }
 .arena.is-bagged .ice-image, .arena.is-bagged .cracks { transform: scale(.91) translateY(5%); }
 @keyframes bag-on { from { transform: translateY(-11px) scale(1.06); opacity: 0; } }
