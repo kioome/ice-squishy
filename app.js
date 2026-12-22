@@ -130,9 +130,14 @@ function drawDeformation(points, intensity) {
     $("bag-wrinkles").style.background = "";
     return;
   }
-  $("squeeze-dents").style.background = points.map(point =>
-    `radial-gradient(ellipse 12% 10% at ${point.x * 100}% ${point.y * 100}%, rgba(47, 97, 140, ${.25 * intensity}) 0%, rgba(163, 218, 241, ${.14 * intensity}) 55%, transparent 100%)`
-  ).join(",");
+  $("squeeze-dents").style.background = points.map(point => {
+    const depth = Math.min(1, point.strength * intensity);
+    return `radial-gradient(ellipse 19% 16% at ${point.x * 100}% ${point.y * 100}%,
+      rgba(22, 63, 94, ${.48 * depth}) 0%,
+      rgba(37, 93, 125, ${.32 * depth}) 33%,
+      rgba(180, 224, 241, ${.25 * depth}) 57%,
+      rgba(255, 255, 255, ${.42 * depth}) 68%, transparent 78%)`;
+  }).join(",");
   $("bag-wrinkles").style.background = points.map(point => {
     const x = (point.x + .18) / 1.36 * 100;
     const y = (point.y + .18) / 1.36 * 100;
@@ -149,14 +154,15 @@ function drawDeformation(points, intensity) {
         const dx = x / width * 1.7 - .35 - point.x;
         const dy = y / width * 1.7 - .35 - point.y;
         const distance = dx * dx + dy * dy;
-        const influence = Math.exp(-distance / .038) * intensity * point.strength;
+        const influence = Math.exp(-distance / .018) * intensity * point.strength;
         // Sampling away from the fingertip pulls the surface into a local dimple.
-        red += dx * influence * 520;
-        green += dy * influence * 520;
+        red += dx * influence * 780;
+        green += dy * influence * 780;
         // Move the nearby edge inward and let the surface around it bulge.
         const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
-        if (horizontal) red += Math.sign(point.x - .5 || 1) * influence * 75;
-        else green += Math.sign(point.y - .5 || 1) * influence * 75;
+        const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
+        if (horizontal) red += Math.sign(point.x - .5) * influence * 75 * edgePressure;
+        else green += Math.sign(point.y - .5) * influence * 75 * edgePressure;
       }
       const index = (y * width + x) * 4;
       map.data[index] = red;
@@ -472,7 +478,7 @@ target.addEventListener("click", (event) => {
   if (mode === "hammer") strike(x, y, true);
   else {
     target.classList.add("is-pressed");
-    currentPress = [{ x: .77, y: .5, strength: { soft: .72, slow: .92, springy: .52 }[feel] }];
+    currentPress = [{ x: .5, y: .5, strength: { soft: 1, slow: 1.15, springy: .78 }[feel] }];
     drawDeformation(currentPress, 1);
     sound(bagged ? "bag" : "squeeze");
     window.setTimeout(() => { if (!touches.size) release(); }, 160);
