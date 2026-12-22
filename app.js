@@ -108,6 +108,14 @@ function selectMaterial(item) {
   });
 }
 
+function showMaterial(item) {
+  selectMaterial(item);
+  freeze(item);
+  if (window.matchMedia("(max-width: 830px)").matches) {
+    arena.scrollIntoView({ behavior: reduceMotion.matches ? "instant" : "smooth", block: "center" });
+  }
+}
+
 const displacementCanvas = document.createElement("canvas");
 displacementCanvas.width = displacementCanvas.height = 80;
 const displacementContext = displacementCanvas.getContext("2d");
@@ -489,7 +497,7 @@ for (const button of document.querySelectorAll(".mode")) {
   button.addEventListener("click", () => changeMode(button.dataset.mode));
 }
 for (const button of document.querySelectorAll(".material[data-item]")) {
-  button.addEventListener("click", () => selectMaterial(button.dataset.item));
+  button.addEventListener("click", () => showMaterial(button.dataset.item));
 }
 for (const id of ["stage-reset", "refreeze"]) {
   $(id).addEventListener("click", () => {
@@ -552,7 +560,7 @@ async function refreshLibrary() {
       const label = document.createElement("span");
       label.textContent = "我的捏捏 " + (index + 1);
       choose.append(image, label);
-      choose.addEventListener("click", () => selectMaterial(key));
+      choose.addEventListener("click", () => showMaterial(key));
       const actions = document.createElement("div");
       actions.className = "library-actions";
       const edit = document.createElement("button");
@@ -601,7 +609,14 @@ channel?.addEventListener("message", () => { void refreshLibrary(); });
 const editor = connectCutout(async (item) => {
   const saved = await saveItem(item);
   await refreshLibrary();
-  selectMaterial("custom-" + saved.id);
+  const key = "custom-" + saved.id;
+  selectMaterial(key);
+  freeze(key);
+  if (window.matchMedia("(max-width: 830px)").matches) {
+    $("cutout-dialog").addEventListener("close", () => {
+      arena.scrollIntoView({ behavior: reduceMotion.matches ? "instant" : "smooth", block: "center" });
+    }, { once: true });
+  }
   channel?.postMessage("updated");
 });
 void refreshLibrary();
