@@ -1,0 +1,581 @@
+import { playSound } from "./audio.js";
+import { connectCutout } from "./editor.js";
+import { listItems, saveItem, deleteItem } from "./library.js";
+
+const icons = {
+  snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
+  sparkle: '<path d="M12 1.7c.8 6.3 3.9 9.3 10.3 10.3-6.4.8-9.5 3.9-10.3 10.3C11.1 15.9 8.1 12.8 1.7 12 8.1 11 11.1 8 12 1.7Z"/>',
+  volume: '<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path d="M11 5 6 9H3v6h3l5 4V5Zm5 5 5 5m0-5-5 5"/>',
+  reset: '<path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6"/>',
+  undo: '<path d="M8 4 3 9l5 5M3 9h10a6 6 0 1 1 0 12h-2"/>',
+  hand: '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v5-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v5-2a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-.5c-2.3 0-4.1-1.2-5.5-3.1l-3.3-4.5a1.6 1.6 0 0 1 2.5-2l1.8 2"/>',
+  hammer: '<path d="m15 12-8.3 8.3a2 2 0 0 1-2.8-2.8l8.3-8.3m0 0-2.7-2.7a1 1 0 0 1 0-1.4l3.2-3.2a1 1 0 0 1 1.4 0l2.7 2.7 1 .1 3.2 3.2a1 1 0 0 1 0 1.4l-3.2 3.2a1 1 0 0 1-1.4 0l-3.2-3.2-1-.1Z"/>',
+  bag: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M5 8h14M9 12l-1 4m7-5 1 2m-5 4 2-1"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  upload: '<path d="M12 15V3m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  headphones: '<path d="M3 13v-1a9 9 0 0 1 18 0v1"/><rect x="3" y="11" width="4" height="8" rx="2"/><rect x="17" y="11" width="4" height="8" rx="2"/>',
+  eraser: '<path d="m7 20-4-4a2 2 0 0 1 0-2.8l9-9a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8l-8 8H7Zm2-11 8 8m-6 3h10"/>',
+  brush: '<path d="M13 15c2.2-.1 6.9-5.3 8.8-10.8C16.3 6.1 11.1 10.8 11 13m2 2-2-2m2 2c0 3-1.6 5-4.5 5H3c1.8-.8 2.2-1.7 2.5-3.4.4-2 1.6-3.6 5.5-3.6"/>',
+  x: '<path d="m6 6 12 12M18 6 6 18"/>',
+};
+
+const $ = (id) => document.getElementById(id);
+
+function setIcon(element, icon) {
+  element.dataset.icon = icon;
+  element.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[icon] + "</svg>";
+}
+
+document.querySelectorAll("[data-icon]").forEach((element) => setIcon(element, element.dataset.icon));
+
+const arena = $("arena");
+const target = $("ice-target");
+const iceBody = $("ice-body");
+const effects = $("effects");
+const hammerTool = $("hammer-tool");
+const hint = $("stage-hint");
+const materials = {
+  ice: { name: "透明冰块" },
+  strawberry: { name: "草莓冰块", image: "./assets/strawberry.webp", frozenImage: "./assets/strawberry-frost-v2.webp" },
+  grape: { name: "青提冰块", image: "./assets/grape.webp", frozenImage: "./assets/frozen-grape.webp" },
+  apple: { name: "苹果冰块", image: "./assets/red-apple.webp", frozenImage: "./assets/frozen-apple.webp" },
+};
+
+let selection = "ice";
+let frozen = "ice";
+let mode = "squeeze";
+let bagged = true;
+let muted = false;
+let hits = 0;
+let damage = 0;
+let shattered = false;
+let impactPoints = [];
+let freezeTimer;
+let refreezeTimer;
+let holdTimer;
+let lastSqueeze = 0;
+let feel = "soft";
+const libraryURLs = new Map();
+const touches = new Map();
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+try { muted = localStorage.getItem("ice-lab-muted") === "true"; } catch {}
+
+function sound(type) {
+  if (!muted) playSound(type);
+}
+
+function updateSound() {
+  $("sound").setAttribute("aria-pressed", String(!muted));
+  $("sound-text").textContent = muted ? "音效关" : "音效开";
+  setIcon($("sound").firstElementChild, muted ? "mute" : "volume");
+}
+
+function updateArena() {
+  arena.dataset.mode = mode;
+  arena.dataset.hits = hits;
+  arena.classList.toggle("is-bagged", bagged && mode === "squeeze");
+  arena.classList.toggle("is-shattered", shattered);
+  $("bag-controls").hidden = mode !== "squeeze";
+  $("feel-panel").hidden = mode !== "squeeze";
+  arena.dataset.feel = feel;
+  $("hammer-controls").hidden = mode !== "hammer";
+  $("refreeze").hidden = !shattered;
+  $("bag-toggle").setAttribute("aria-checked", String(bagged));
+
+  const label = mode === "squeeze"
+    ? (bagged ? "按住袋子捏一捏，听听沙沙声" : "长按或拖动冰块，试试手感")
+    : (shattered ? "冰块已经碎啦" : "点敲不同的位置，让冰块慢慢裂开");
+  hint.lastElementChild.textContent = label;
+  setIcon(hint.firstElementChild, mode === "squeeze" ? (bagged ? "bag" : "hand") : "hammer");
+  target.setAttribute("aria-label", mode === "squeeze" ? "按住或拖动冰块" : "敲击冰块");
+
+  $("hammer-progress").textContent = shattered
+    ? "冰块敲碎了，可以重新冻一块"
+    : hits === 0 ? "敲击冰块，听听冰裂的声音" : damage < .55 ? "冰块开始裂开了" : "裂纹越来越多了";
+  Array.from($("progress-steps").children).forEach((step, index) => step.classList.toggle("is-filled", damage >= (index + 1) / 3));
+
+}
+
+function selectMaterial(item) {
+  selection = item;
+  document.querySelectorAll(".material[data-item], .library-select[data-item]").forEach((element) => {
+    const selected = element.dataset.item === item;
+    element.classList.toggle("is-selected", selected);
+    if (element.classList.contains("library-select")) element.parentElement.classList.toggle("is-selected", selected);
+    element.setAttribute("aria-pressed", String(selected));
+  });
+}
+
+const displacementCanvas = document.createElement("canvas");
+displacementCanvas.width = displacementCanvas.height = 80;
+const displacementContext = displacementCanvas.getContext("2d");
+let deformationFrame;
+let currentPress = [];
+
+function drawDeformation(points, intensity) {
+  if (!points.length || intensity <= .002) {
+    iceBody.style.filter = "";
+    $("squeeze-dents").style.background = "";
+    return;
+  }
+  $("squeeze-dents").style.background = points.map(point =>
+    `radial-gradient(ellipse 12% 10% at ${point.x * 100}% ${point.y * 100}%, rgba(47, 97, 140, ${.25 * intensity}) 0%, rgba(163, 218, 241, ${.14 * intensity}) 55%, transparent 100%)`
+  ).join(",");
+  const width = displacementCanvas.width;
+  const map = displacementContext.createImageData(width, width);
+  for (let y = 0; y < width; y++) {
+    for (let x = 0; x < width; x++) {
+      let red = 128;
+      let green = 128;
+      for (const point of points) {
+        const dx = x / width * 1.7 - .35 - point.x;
+        const dy = y / width * 1.7 - .35 - point.y;
+        const influence = Math.exp(-(dx * dx + dy * dy) / .045) * intensity * point.strength;
+        const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
+        if (horizontal) red += Math.sign(point.x - .5 || 1) * influence * 115;
+        else green += Math.sign(point.y - .5 || 1) * influence * 115;
+      }
+      const index = (y * width + x) * 4;
+      map.data[index] = red;
+      map.data[index + 1] = green;
+      map.data[index + 2] = 128;
+      map.data[index + 3] = 255;
+    }
+  }
+  displacementContext.putImageData(map, 0, 0);
+  $("squish-map").setAttribute("href", displacementCanvas.toDataURL());
+  iceBody.style.filter = "url(#squish-filter)";
+}
+
+function moveDeformation() {
+  const rect = target.getBoundingClientRect();
+  currentPress = [...touches.values()].map(point => ({
+    x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
+    y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
+    strength: { soft: .72, slow: .92, springy: .52 }[feel],
+  }));
+  drawDeformation(currentPress, 1);
+}
+
+function release() {
+  clearInterval(holdTimer);
+  touches.clear();
+  target.classList.remove("is-pressed");
+  cancelAnimationFrame(deformationFrame);
+  if (!currentPress.length) return;
+  const points = currentPress;
+  currentPress = [];
+  const duration = reduceMotion.matches ? 0 : { soft: 550, slow: 2600, springy: 340 }[feel];
+  const start = performance.now();
+  function recover(now) {
+    const progress = duration ? Math.min(1, (now - start) / duration) : 1;
+    drawDeformation(points, (1 - progress) ** (feel === "slow" ? 1.2 : 2));
+    if (progress < 1) deformationFrame = requestAnimationFrame(recover);
+  }
+  deformationFrame = requestAnimationFrame(recover);
+}
+
+function freeze(item, announce = true) {
+  release();
+  cancelAnimationFrame(deformationFrame);
+  currentPress = [];
+  drawDeformation([], 0);
+  clearTimeout(refreezeTimer);
+  $("refreeze").disabled = false;
+  frozen = item;
+  hits = 0;
+  damage = 0;
+  shattered = false;
+  impactPoints = [];
+  $("cracks").replaceChildren();
+  const material = materials[item];
+  const filling = $("frozen-filling");
+  $("frozen-object").hidden = !material.image;
+  arena.classList.toggle("has-frozen-object", Boolean(material.image));
+  arena.classList.toggle("has-frozen-image", Boolean(material.frozenImage));
+  if (material.image) {
+    filling.src = material.frozenImage || material.image;
+    $("frozen-object").style.setProperty("--frozen-mask", 'url("' + material.image + '")');
+    $("filling-glints").style.setProperty("--frozen-mask", 'url("' + (material.frozenImage || material.image) + '")');
+  }
+  else filling.removeAttribute("src");
+  $("specimen").textContent = material.name;
+  effects.replaceChildren();
+  hammerTool.classList.remove("is-striking");
+  hammerTool.removeAttribute("style");
+  updateArena();
+  arena.classList.remove("is-freezing");
+  clearTimeout(freezeTimer);
+
+  if (announce) {
+    void arena.offsetWidth;
+    arena.classList.add("is-freezing");
+    freezeTimer = window.setTimeout(() => arena.classList.remove("is-freezing"), 680);
+    const area = arena.getBoundingClientRect();
+    particles(area.left + area.width / 2, area.top + area.height * 0.48, 17, 115);
+    $("play-announcement").textContent = material.name + "冻好啦";
+    sound("freeze");
+  }
+}
+
+function changeMode(nextMode) {
+  if (mode === nextMode) return;
+  mode = nextMode;
+  release();
+  if (mode === "squeeze" && hits > 0) freeze(frozen, false);
+  document.querySelectorAll(".mode").forEach((button) => {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  updateArena();
+}
+
+function particles(x, y, quantity, range) {
+  if (reduceMotion.matches) return;
+  const area = arena.getBoundingClientRect();
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < quantity; i++) {
+    const flake = document.createElement("i");
+    const angle = Math.random() * Math.PI * 2;
+    const distance = range * (0.3 + Math.random() * 0.7);
+    flake.className = "particle";
+    flake.style.setProperty("--x", (x - area.left) + "px");
+    flake.style.setProperty("--y", (y - area.top) + "px");
+    flake.style.setProperty("--dx", (Math.cos(angle) * distance) + "px");
+    flake.style.setProperty("--dy", (Math.sin(angle) * distance) + "px");
+    flake.style.setProperty("--size", (3 + Math.random() * 12) + "px");
+    flake.style.setProperty("--spin", Math.round(Math.random() * 380 - 190) + "deg");
+    flake.addEventListener("animationend", () => flake.remove(), { once: true });
+    fragment.append(flake);
+  }
+  effects.append(fragment);
+}
+
+function addCracks(x, y) {
+  const rect = target.getBoundingClientRect();
+  const centerX = Math.max(15, Math.min(305, (x - rect.left) / rect.width * 320));
+  const centerY = Math.max(15, Math.min(305, (y - rect.top) / rect.height * 320));
+  impactPoints.push({ x: centerX / 320, y: centerY / 320 });
+  const branches = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < branches; i++) {
+    let angle = i * Math.PI * 2 / branches + Math.random() * .6;
+    let px = centerX;
+    let py = centerY;
+    let path = "M" + px + " " + py;
+    const segments = 2 + Math.floor(Math.random() * 3);
+    for (let j = 0; j < segments; j++) {
+      angle += (Math.random() - .5) * .8;
+      const length = 12 + Math.random() * 22;
+      px = Math.max(10, Math.min(310, px + Math.cos(angle) * length));
+      py = Math.max(10, Math.min(310, py + Math.sin(angle) * length));
+      path += " L" + px.toFixed(1) + " " + py.toFixed(1);
+    }
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", path);
+    $("cracks").append(line);
+  }
+}
+
+function clipCell(polygon, point, other) {
+  const a = 2 * (other.x - point.x);
+  const b = 2 * (other.y - point.y);
+  const c = other.x ** 2 + other.y ** 2 - point.x ** 2 - point.y ** 2;
+  const output = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const current = polygon[i];
+    const next = polygon[(i + 1) % polygon.length];
+    const currentDistance = a * current.x + b * current.y - c;
+    const nextDistance = a * next.x + b * next.y - c;
+    if (currentDistance <= 0) output.push(current);
+    if ((currentDistance < 0 && nextDistance > 0) || (currentDistance > 0 && nextDistance < 0)) {
+      const ratio = currentDistance / (currentDistance - nextDistance);
+      output.push({ x: current.x + ratio * (next.x - current.x), y: current.y + ratio * (next.y - current.y) });
+    }
+  }
+  return output;
+}
+
+function scatterIce() {
+  if (reduceMotion.matches) return;
+  const points = impactPoints.map(point => ({
+    x: Math.max(0, Math.min(1, point.x + (Math.random() - .5) * .16)),
+    y: Math.max(0, Math.min(1, point.y + (Math.random() - .5) * .16)),
+  }));
+  while (points.length < 11) points.push({ x: Math.random(), y: Math.random() });
+  const fragment = document.createDocumentFragment();
+  for (const point of points) {
+    let polygon = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    for (const other of points) {
+      if (other !== point && polygon.length) polygon = clipCell(polygon, point, other);
+    }
+    if (polygon.length < 3) continue;
+    const shard = document.createElement("i");
+    shard.className = "shard";
+    shard.style.clipPath = "polygon(" + polygon.map(vertex => (vertex.x * 100).toFixed(2) + "% " + (vertex.y * 100).toFixed(2) + "%").join(", ") + ")";
+    shard.style.setProperty("--dx", ((point.x - .5) * (140 + Math.random() * 80)).toFixed(1) + "px");
+    shard.style.setProperty("--dy", ((point.y - .5) * (140 + Math.random() * 80)).toFixed(1) + "px");
+    shard.style.setProperty("--spin", ((Math.random() - .5) * 20).toFixed(1) + "deg");
+    const image = materials[frozen].frozenImage || materials[frozen].image;
+    if (image) {
+      const size = materials[frozen].frozenImage ? "88%" : "78%";
+      shard.style.background = 'url("' + image + '") 50% 58% / ' + size + ' ' + size + ' no-repeat';
+      shard.style.maskImage = 'url("' + image + '")';
+      shard.style.maskSize = size + " " + size;
+      shard.style.maskPosition = "50% 58%";
+      shard.style.maskRepeat = "no-repeat";
+    }
+    shard.addEventListener("animationend", () => shard.remove(), { once: true });
+    fragment.append(shard);
+  }
+  effects.append(fragment);
+}
+
+function strike(x, y, fromKeyboard = false) {
+  if (shattered) return;
+  arena.classList.remove("is-freezing");
+  hits++;
+  damage = Math.min(1, damage + .11 + Math.random() * .14);
+  shattered = damage >= 1;
+  addCracks(x, y);
+  const area = arena.getBoundingClientRect();
+  hammerTool.style.left = Math.min(area.width - 66, Math.max(7, x - area.left + 5)) + "px";
+  hammerTool.style.top = Math.min(area.height - 78, Math.max(7, y - area.top - 33)) + "px";
+  hammerTool.classList.remove("is-striking");
+  void hammerTool.offsetWidth;
+  hammerTool.classList.add("is-striking");
+  particles(x, y, shattered ? 27 : 11, shattered ? 155 : 65);
+
+  if (shattered) scatterIce();
+  else if (!reduceMotion.matches) {
+    iceBody.animate([
+      { transform: "rotate(0deg)" },
+      { transform: "rotate(-3deg) scale(.975, 1.02)" },
+      { transform: "rotate(2deg)" },
+      { transform: "rotate(0deg)" },
+    ], { duration: 240, easing: "ease-out" });
+  }
+  if (shattered) {
+    $("refreeze").disabled = true;
+    refreezeTimer = window.setTimeout(() => {
+      $("refreeze").disabled = false;
+      if (fromKeyboard && shattered) $("refreeze").focus();
+    }, 350);
+  }
+  updateArena();
+  sound(shattered ? "shatter" : "hammer");
+}
+
+function squeezeSound() {
+  const now = performance.now();
+  if (now - lastSqueeze < (bagged ? 210 : 285)) return;
+  lastSqueeze = now;
+  sound(bagged ? "bag" : "squeeze");
+}
+
+function squeeze() {
+  cancelAnimationFrame(deformationFrame);
+  moveDeformation();
+}
+
+target.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || shattered) return;
+  if (mode === "hammer") {
+    strike(event.clientX, event.clientY);
+    return;
+  }
+  arena.classList.remove("is-freezing");
+  target.setPointerCapture(event.pointerId);
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
+  if (touches.size === 1) {
+    target.classList.add("is-pressed");
+    squeeze();
+    lastSqueeze = -Infinity;
+    squeezeSound();
+    holdTimer = window.setInterval(() => {
+      const primary = touches.values().next().value;
+      if (!primary) return;
+      squeezeSound();
+    }, bagged ? 235 : 460);
+    particles(event.clientX, event.clientY, bagged ? 3 : 6, 42);
+  } else if (touches.size === 2) {
+    squeeze();
+  }
+});
+
+target.addEventListener("pointermove", (event) => {
+  const point = touches.get(event.pointerId);
+  if (!point) return;
+  point.x = event.clientX;
+  point.y = event.clientY;
+  squeeze();
+  if (Math.hypot(point.x - point.startX, point.y - point.startY) > 7) squeezeSound();
+});
+
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  target.addEventListener(type, (event) => {
+    if (!touches.delete(event.pointerId)) return;
+    if (!touches.size) release();
+    else if (touches.size === 1) {
+      const remaining = touches.values().next().value;
+      remaining.startX = remaining.x;
+      remaining.startY = remaining.y;
+      squeeze();
+    }
+  });
+}
+
+target.addEventListener("click", (event) => {
+  if (event.detail !== 0) return;
+  const rect = target.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  if (mode === "hammer") strike(x, y, true);
+  else {
+    target.classList.add("is-pressed");
+    currentPress = [{ x: .77, y: .5, strength: { soft: .72, slow: .92, springy: .52 }[feel] }];
+    drawDeformation(currentPress, 1);
+    sound(bagged ? "bag" : "squeeze");
+    window.setTimeout(() => { if (!touches.size) release(); }, 160);
+  }
+});
+
+hammerTool.addEventListener("animationend", () => hammerTool.classList.remove("is-striking"));
+window.addEventListener("blur", release);
+$("sound").addEventListener("click", () => {
+  muted = !muted;
+  try { localStorage.setItem("ice-lab-muted", String(muted)); } catch {}
+  updateSound();
+  sound("freeze");
+});
+$("bag-toggle").addEventListener("click", () => {
+  release();
+  bagged = !bagged;
+  updateArena();
+  if (bagged) sound("bag");
+});
+for (const button of document.querySelectorAll(".mode")) {
+  button.addEventListener("click", () => changeMode(button.dataset.mode));
+}
+for (const button of document.querySelectorAll(".material[data-item]")) {
+  button.addEventListener("click", () => selectMaterial(button.dataset.item));
+}
+for (const id of ["stage-reset", "refreeze"]) {
+  $(id).addEventListener("click", () => {
+    freeze(frozen);
+    if (id === "refreeze") target.focus({ preventScroll: true });
+  });
+}
+$("freeze").addEventListener("click", () => {
+  freeze(selection);
+  if (window.matchMedia("(max-width: 830px)").matches) {
+    arena.scrollIntoView({ behavior: reduceMotion.matches ? "instant" : "smooth", block: "center" });
+  }
+});
+
+const feelDescriptions = { soft: "轻轻一捏，柔软回弹", slow: "松手后，慢慢恢复形状", springy: "捏下去，弹回来" };
+for (const button of document.querySelectorAll("[data-feel]")) {
+  button.addEventListener("click", () => {
+    release();
+    feel = button.dataset.feel;
+    $("feel-description").textContent = feelDescriptions[feel];
+    document.querySelectorAll(".feel-option").forEach(option => {
+      const selected = option === button;
+      option.classList.toggle("is-active", selected);
+      option.setAttribute("aria-pressed", String(selected));
+    });
+    updateArena();
+  });
+}
+
+function libraryError(message) {
+  $("library-error").textContent = message;
+  $("library-error").hidden = !message;
+}
+
+async function refreshLibrary() {
+  try {
+    const items = await listItems();
+    const oldURLs = [...libraryURLs.values()];
+    libraryURLs.clear();
+    for (const key of Object.keys(materials)) {
+      if (key.startsWith("custom-")) delete materials[key];
+    }
+    const container = $("library-items");
+    container.replaceChildren();
+    items.forEach((item, index) => {
+      const key = "custom-" + item.id;
+      const url = URL.createObjectURL(item.image);
+      libraryURLs.set(item.id, url);
+      materials[key] = { name: "我的捏捏 " + (index + 1), image: url };
+      const entry = document.createElement("div");
+      entry.className = "library-entry";
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.className = "library-select";
+      choose.dataset.item = key;
+      choose.setAttribute("aria-label", "选择我的捏捏 " + (index + 1));
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = "";
+      const label = document.createElement("span");
+      label.textContent = "我的捏捏 " + (index + 1);
+      choose.append(image, label);
+      choose.addEventListener("click", () => selectMaterial(key));
+      const actions = document.createElement("div");
+      actions.className = "library-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.textContent = "编辑";
+      edit.setAttribute("aria-label", "编辑我的捏捏 " + (index + 1));
+      edit.addEventListener("click", async () => {
+        try { await editor.edit(item); }
+        catch { libraryError("图片无法打开，请重新上传。"); }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "删除";
+      remove.setAttribute("aria-label", "删除我的捏捏 " + (index + 1));
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("确定删除这张捏捏素材吗？")) return;
+        try {
+          await deleteItem(item.id);
+          await refreshLibrary();
+          channel?.postMessage("updated");
+        } catch { libraryError("删除失败，请重试。"); }
+      });
+      actions.append(edit, remove);
+      entry.append(choose, actions);
+      container.append(entry);
+    });
+    $("library-count").textContent = items.length + " / 6";
+    $("library-empty").hidden = items.length > 0;
+    if (!materials[selection]) selection = "ice";
+    if (!materials[frozen]) freeze("ice", false);
+    else if (frozen.startsWith("custom-")) {
+      $("frozen-filling").src = materials[frozen].image;
+      $("frozen-object").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
+      $("filling-glints").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
+    }
+    selectMaterial(selection);
+    oldURLs.forEach(url => URL.revokeObjectURL(url));
+    libraryError("");
+  } catch {
+    libraryError("捏捏库暂时不可用，请检查浏览器存储权限。");
+  }
+}
+
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("ice-lab-library") : null;
+channel?.addEventListener("message", () => { void refreshLibrary(); });
+const editor = connectCutout(async (item) => {
+  const saved = await saveItem(item);
+  await refreshLibrary();
+  selectMaterial("custom-" + saved.id);
+  channel?.postMessage("updated");
+});
+void refreshLibrary();
+
+updateSound();
+freeze("ice", false);

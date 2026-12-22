@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f7fe">
+  <meta name="description" content="把喜欢的东西冻进冰块里，捏一捏，敲一敲。一个指尖冰感 ASMR 小工具。">
+  <title>冰块捏捏 · 冰感实验室</title>
+  <link rel="icon" href="./assets/ice.webp">
+  <link rel="preload" href="./assets/ice.webp" as="image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <filter id="squish-filter" x="-35%" y="-35%" width="170%" height="170%" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+        <feImage id="squish-map" x="-.35" y="-.35" width="1.7" height="1.7" preserveAspectRatio="none" result="map"></feImage>
+        <feDisplacementMap in="SourceGraphic" in2="map" scale=".42" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+      </filter>
+    </defs>
+  </svg>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand">
+        <div class="brand-mark"><span data-icon="snow"></span></div>
+        <div><div class="brand-name">冰感实验室</div><div class="brand-en" lang="en">ICE MELT STUDIO</div></div>
+      </div>
+      <div class="header-actions">
+        <button class="header-button" id="sound" type="button" aria-pressed="true"><span data-icon="volume"></span><span id="sound-text">音效开</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <div class="intro-label"><span class="intro-dot"></span> 指尖冰感 ASMR</div>
+      <h1>冰块捏捏<span class="title-spark" data-icon="sparkle" aria-hidden="true"></span></h1>
+      <p>把喜欢的东西冻起来，捏一捏，敲一敲。</p>
+    </div>
+    <div class="workspace">
+      <section class="play-card card" aria-label="冰块游玩区">
+        <div class="play-toolbar">
+          <div class="mode-switch" role="group" aria-label="玩法">
+            <button type="button" class="mode is-active" aria-pressed="true" data-mode="squeeze"><span data-icon="hand"></span>捏捏区</button>
+            <button type="button" class="mode" aria-pressed="false" data-mode="hammer"><span data-icon="hammer"></span>敲冰块区</button>
+          </div>
+          <button type="button" class="icon-button" id="stage-reset" title="重新冻一块" aria-label="重新冻一块"><span data-icon="reset"></span></button>
+        </div>
+
+        <div class="arena" id="arena" data-mode="squeeze">
+          <div class="stage-light" aria-hidden="true"></div>
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="specimen"><span data-icon="snow"></span><span id="specimen">透明冰块</span></div>
+          <span class="stage-star star-one" data-icon="sparkle" aria-hidden="true"></span>
+          <span class="stage-star star-two" data-icon="sparkle" aria-hidden="true"></span>
+          <span class="stage-star star-three" data-icon="sparkle" aria-hidden="true"></span>
+          <span class="stage-star star-four" data-icon="sparkle" aria-hidden="true"></span>
+          <span class="frost-dot dot-one" aria-hidden="true"></span>
+          <span class="frost-dot dot-two" aria-hidden="true"></span>
+          <span class="frost-dot dot-three" aria-hidden="true"></span>
+          <div class="ice-shadow" aria-hidden="true"></div>
+          <button type="button" class="ice-target" id="ice-target" aria-label="按住或拖动冰块" aria-describedby="stage-hint">
+            <span class="ice-body" id="ice-body">
+              <img class="ice-image" src="./assets/ice.webp" alt="" draggable="false">
+              <span class="frozen-object" id="frozen-object" hidden>
+                <span class="ice-shell" aria-hidden="true"></span>
+                <img class="frozen-filling" id="frozen-filling" alt="" draggable="false">
+                <span class="filling-glints" id="filling-glints"></span>
+              </span>
+              <span class="squeeze-dents" id="squeeze-dents" aria-hidden="true"></span>
+              <svg class="cracks" id="cracks" viewBox="0 0 320 320" aria-hidden="true"></svg>
+              <img class="bag-image" src="./assets/bag.webp" alt="" draggable="false">
+            </span>
+          </button>
+          <div id="effects" class="effects" aria-hidden="true"></div>
+          <div class="hammer-tool" id="hammer-tool" aria-hidden="true"><i></i><b></b></div>
+          <button type="button" id="refreeze" class="refreeze" hidden><span data-icon="snow"></span>重新冻一块</button>
+          <div class="stage-hint" id="stage-hint"><span data-icon="hand"></span><span>长按或拖动冰块，试试手感</span></div>
+          <span id="play-announcement" class="sr-only" aria-live="polite"></span>
+        </div>
+
+        <div class="feel-panel" id="feel-panel">
+          <div class="feel-heading"><strong>选择手感</strong><span id="feel-description">轻轻一捏，柔软回弹</span></div>
+          <div class="feel-options" role="group" aria-label="选择捏捏手感">
+            <button type="button" class="feel-option is-active" data-feel="soft" aria-pressed="true">软糯</button>
+            <button type="button" class="feel-option" data-feel="slow" aria-pressed="false">慢回弹</button>
+            <button type="button" class="feel-option" data-feel="springy" aria-pressed="false">Q弹</button>
+          </div>
+        </div>
+        <div class="play-footer" id="bag-controls">
+          <div class="bag-icon"><span data-icon="bag"></span></div>
+          <div class="control-copy"><label for="bag-toggle">套上捏捏袋</label><p>试试隔着袋子捏的沙沙声</p></div>
+          <button class="toggle" id="bag-toggle" role="switch" aria-checked="false" aria-label="套上捏捏袋" type="button"><span></span></button>
+        </div>
+        <div class="play-footer" id="hammer-controls" hidden>
+          <div class="bag-icon"><span data-icon="hammer"></span></div>
+          <div class="control-copy"><strong>冰裂进度</strong><p id="hammer-progress" aria-live="polite">敲击冰块，听听冰裂的声音</p></div>
+          <div id="progress-steps" class="progress-steps" aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
+      </section>
+
+      <section class="workshop card" aria-labelledby="workshop-title">
+        <div class="workshop-heading">
+          <div class="workshop-icon"><span data-icon="snow"></span></div>
+          <div><h2 id="workshop-title">冰冻工坊</h2><p>把你喜欢的素材冻进冰块里</p></div>
+        </div>
+        <div class="materials-heading" id="materials-title">选择素材</div>
+        <div class="materials" role="group" aria-labelledby="materials-title">
+          <button type="button" class="material material-ice is-selected" data-item="ice" aria-pressed="true"><img src="./assets/ice.webp" alt="" draggable="false"><span class="material-name">透明冰块</span><span class="selection" data-icon="check"></span></button>
+          <button type="button" class="material material-strawberry" data-item="strawberry" aria-pressed="false"><img src="./assets/strawberry.webp" alt="" draggable="false"><span class="material-name">草莓</span><span class="selection" data-icon="check"></span></button>
+          <button type="button" class="material material-grape" data-item="grape" aria-pressed="false"><img src="./assets/grape.webp" alt="" draggable="false"><span class="material-name">青提</span><span class="selection" data-icon="check"></span></button>
+          <button type="button" class="material material-apple" data-item="apple" aria-pressed="false"><img src="./assets/red-apple.webp" alt="" draggable="false"><span class="material-name">苹果</span><span class="selection" data-icon="check"></span></button>
+        </div>
+        <button type="button" class="upload" id="upload"><span class="upload-icon" data-icon="upload"></span><span class="upload-copy"><strong>上传自己的图片</strong><small>自动抠图 · 可以手动修边</small></span><span class="upload-arrow" data-icon="chevron"></span></button>
+        <input type="file" id="file" accept="image/*" hidden>
+        <p id="upload-error" class="inline-error" role="status" hidden></p>
+        <button type="button" class="primary freeze-button" id="freeze"><span data-icon="snow"></span>冻起来</button>
+        <section class="library" aria-labelledby="library-title">
+          <div class="library-heading"><div><h3 id="library-title">我的捏捏库</h3><p>你的自制素材都在这里</p></div><span id="library-count">0 / 6</span></div>
+          <div class="library-items" id="library-items"></div>
+          <p class="library-empty" id="library-empty">上传图片，做一个属于自己的捏捏吧</p>
+          <p class="library-note">保存在当前设备和浏览器中</p>
+          <p class="inline-error" id="library-error" role="status" hidden></p>
+        </section>
+      </section>
+    </div>
+    <footer class="site-footer"><span data-icon="headphones"></span>戴上耳机，听见冰块的小细节</footer>
+  </main>
+
+  <dialog id="cutout-dialog" class="cutout-dialog" aria-labelledby="cutout-title">
+    <div class="editor-header"><div><h2 id="cutout-title">抠图工坊</h2><p>擦掉背景，留下想冻进去的部分。</p></div><button type="button" class="icon-button" id="close-editor" aria-label="关闭抠图"><span data-icon="x"></span></button></div>
+    <div class="editor-preview"><canvas id="cutout-canvas" tabindex="0" aria-label="抠图预览，拖动画笔擦除或恢复图片"></canvas></div>
+    <div class="editor-tools">
+      <button class="editor-button" type="button" id="auto-cut"><span data-icon="sparkle"></span>自动抠图</button>
+      <button class="editor-button" type="button" data-brush="erase" aria-pressed="true"><span data-icon="eraser"></span>擦除</button>
+      <button class="editor-button" type="button" data-brush="restore" aria-pressed="false"><span data-icon="brush"></span>恢复</button>
+      <button class="editor-button" type="button" id="undo-cut" disabled><span data-icon="undo"></span>撤销</button>
+      <button class="editor-button" type="button" id="original"><span data-icon="reset"></span>原图</button>
+    </div>
+    <div class="editor-detail"><label for="brush-size">画笔大小</label><input id="brush-size" type="range" min="2" max="22" value="6"><output id="brush-value" for="brush-size">6%</output></div>
+    <p class="editor-status" id="editor-status" aria-live="polite"></p>
+    <div class="editor-footer"><small>图片只在你的设备上处理</small><button type="button" class="primary" id="use-cutout">使用这张图<span data-icon="chevron"></span></button></div>
+  </dialog>
+</body>
+</html>
