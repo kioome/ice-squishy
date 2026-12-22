@@ -1,6 +1,7 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js";
-import { listItems, saveItem, deleteItem } from "./library.js";
+import { listItems, saveItem, deleteItem } from "./library.js?v=5";
+import { createFrozenImage } from "./freeze-image.js";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -58,6 +59,8 @@ let holdTimer;
 let lastSqueeze = 0;
 let feel = "soft";
 const libraryURLs = new Map();
+const frozenCache = new Map();
+let libraryRefreshVersion = 0;
 const touches = new Map();
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 try { muted = localStorage.getItem("ice-lab-muted") === "true"; } catch {}
@@ -562,9 +565,26 @@ function libraryError(message) {
 }
 
 async function refreshLibrary() {
+  const refreshVersion = ++libraryRefreshVersion;
   try {
     const items = await listItems();
-    const oldURLs = [...libraryURLs.values()];
+    const rendered = await Promise.all(items.map(async item => {
+      const key = item.id + ":" + (item.iceRevision || "original");
+      if (!frozenCache.has(key)) {
+        const result = createFrozenImage(item.image).catch(() => {
+          frozenCache.delete(key);
+          return null;
+        });
+        frozenCache.set(key, result);
+      }
+      return frozenCache.get(key);
+    }));
+    if (refreshVersion !== libraryRefreshVersion) return false;
+    const activeKeys = new Set(items.map(item => item.id + ":" + (item.iceRevision || "original")));
+    for (const key of frozenCache.keys()) {
+      if (!activeKeys.has(key)) frozenCache.delete(key);
+    }
+    const oldURLs = [...libraryURLs.values()].flat();
     libraryURLs.clear();
     for (const key of Object.keys(materials)) {
       if (key.startsWith("custom-")) delete materials[key];
@@ -574,8 +594,9 @@ async function refreshLibrary() {
     items.forEach((item, index) => {
       const key = "custom-" + item.id;
       const url = URL.createObjectURL(item.image);
-      libraryURLs.set(item.id, url);
-      materials[key] = { name: "我的捏捏 " + (index + 1), image: url };
+      const frozenURL = rendered[index] ? URL.createObjectURL(rendered[index]) : null;
+      libraryURLs.set(item.id, [url, ...(frozenURL ? [frozenURL] : [])]);
+      materials[key] = { name: "我的捏捏 " + (index + 1), image: url, frozenImage: frozenURL };
       const entry = document.createElement("div");
       entry.className = "library-entry";
       const choose = document.createElement("button");
@@ -621,16 +642,22 @@ async function refreshLibrary() {
     if (!materials[selection]) selection = "ice";
     if (!materials[frozen]) freeze("ice", false);
     else if (frozen.startsWith("custom-")) {
-      $("frozen-filling").src = materials[frozen].image;
-      $("cracks").style.setProperty("--crack-mask", 'url("' + materials[frozen].image + '")');
+      const current = materials[frozen];
+      const frozenImage = current.frozenImage || current.image;
+      $("frozen-filling").src = frozenImage;
+      arena.classList.toggle("has-frozen-image", Boolean(current.frozenImage));
+      $("cracks").style.setProperty("--crack-mask", 'url("' + frozenImage + '")');
+      $("cracks").style.setProperty("--crack-size", current.frozenImage ? "88%" : "78%");
       $("frozen-object").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
-      $("filling-glints").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
+      $("filling-glints").style.setProperty("--frozen-mask", 'url("' + frozenImage + '")');
     }
     selectMaterial(selection);
     oldURLs.forEach(url => URL.revokeObjectURL(url));
-    libraryError("");
+    libraryError(rendered.includes(null) ? "部分素材的精细冰层加载失败，已显示基础冰层。可以刷新页面重试。" : "");
+    return true;
   } catch {
     libraryError("捏捏库暂时不可用，请检查浏览器存储权限。");
+    return false;
   }
 }
 
@@ -638,7 +665,7 @@ const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("i
 channel?.addEventListener("message", () => { void refreshLibrary(); });
 const editor = connectCutout(async (item) => {
   const saved = await saveItem(item);
-  await refreshLibrary();
+  if (!await refreshLibrary()) await refreshLibrary();
   const key = "custom-" + saved.id;
   selectMaterial(key);
   freeze(key);

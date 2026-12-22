@@ -59,6 +59,7 @@ export async function saveItem(item) {
         ...item,
         id: item.id || crypto.randomUUID(),
         created: item.id ? check.result.created : Date.now(),
+        iceRevision: crypto.randomUUID(),
       };
       store.put(saved);
       transaction.oncomplete = () => resolve(saved);
