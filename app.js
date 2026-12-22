@@ -1,6 +1,6 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js";
-import { listItems, saveItem, deleteItem } from "./library.js?v=5";
+import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
 import { createFrozenImage } from "./freeze-image.js?v=6";
 
 const icons = {
@@ -637,7 +637,7 @@ async function refreshLibrary() {
       entry.append(choose, actions);
       container.append(entry);
     });
-    $("library-count").textContent = items.length + " / 6";
+    $("library-count").textContent = items.length + " / " + libraryLimit;
     $("library-empty").hidden = items.length > 0;
     if (!materials[selection]) selection = "ice";
     if (!materials[frozen]) freeze("ice", false);

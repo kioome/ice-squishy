@@ -1,4 +1,4 @@
-const limit = 6;
+export const libraryLimit = 10;
 let database;
 
 export function openLibrary() {
@@ -50,8 +50,8 @@ export async function saveItem(item) {
         transaction.abort();
         return;
       }
-      if (!item.id && check.result >= limit) {
-        failure = "捏捏库已满 6 个，请先删除一个素材。";
+      if (!item.id && check.result >= libraryLimit) {
+        failure = `捏捏库已满 ${libraryLimit} 个，请先删除一个素材。`;
         transaction.abort();
         return;
       }
