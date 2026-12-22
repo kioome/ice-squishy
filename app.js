@@ -230,6 +230,10 @@ function freeze(item, announce = true) {
   $("cracks").replaceChildren();
   const material = materials[item];
   const filling = $("frozen-filling");
+  const crackMask = material.frozenImage || material.image || "./assets/ice.webp";
+  $("cracks").style.setProperty("--crack-mask", 'url("' + crackMask + '")');
+  $("cracks").style.setProperty("--crack-size", material.frozenImage ? "88%" : material.image ? "78%" : "100%");
+  $("cracks").style.setProperty("--crack-offset", material.image ? "4%" : "0%");
   $("frozen-object").hidden = !material.image;
   arena.classList.toggle("has-frozen-object", Boolean(material.image));
   arena.classList.toggle("has-frozen-image", Boolean(material.frozenImage));
@@ -294,27 +298,46 @@ function particles(x, y, quantity, range) {
 
 function addCracks(x, y) {
   const rect = target.getBoundingClientRect();
-  const centerX = Math.max(15, Math.min(305, (x - rect.left) / rect.width * 320));
-  const centerY = Math.max(15, Math.min(305, (y - rect.top) / rect.height * 320));
+  const centerX = Math.max(12, Math.min(308, (x - rect.left) / rect.width * 320));
+  const centerY = Math.max(12, Math.min(308, (y - rect.top) / rect.height * 320));
   impactPoints.push({ x: centerX / 320, y: centerY / 320 });
-  const branches = 3 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < branches; i++) {
-    let angle = i * Math.PI * 2 / branches + Math.random() * .6;
+  const cracks = $("cracks");
+  const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  group.classList.add("impact-cracks");
+  const rayCount = 3 + Math.floor(Math.random() * 2);
+  const startAngle = Math.random() * Math.PI * 2;
+  for (let i = 0; i < rayCount; i++) {
+    let angle = startAngle + i * Math.PI * 2 / rayCount + (Math.random() - .5) * .5;
     let px = centerX;
     let py = centerY;
-    let path = "M" + px + " " + py;
-    const segments = 2 + Math.floor(Math.random() * 3);
+    let path = `M ${px.toFixed(1)} ${py.toFixed(1)}`;
+    const segments = 3 + Math.floor(Math.random() * 3);
+    const forks = [];
     for (let j = 0; j < segments; j++) {
-      angle += (Math.random() - .5) * .8;
-      const length = 12 + Math.random() * 22;
-      px = Math.max(10, Math.min(310, px + Math.cos(angle) * length));
-      py = Math.max(10, Math.min(310, py + Math.sin(angle) * length));
-      path += " L" + px.toFixed(1) + " " + py.toFixed(1);
+      angle += (Math.random() - .5) * .65;
+      const length = 7 + Math.random() * 11;
+      px = Math.max(2, Math.min(318, px + Math.cos(angle) * length));
+      py = Math.max(2, Math.min(318, py + Math.sin(angle) * length));
+      path += ` L ${px.toFixed(1)} ${py.toFixed(1)}`;
+      if (j > 0 && j < segments - 1 && Math.random() < .55) {
+        forks.push({ x: px, y: py, angle: angle + (Math.random() < .5 ? -1 : 1) * (.45 + Math.random() * .5) });
+      }
     }
     const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.classList.add("crack-main");
     line.setAttribute("d", path);
-    $("cracks").append(line);
+    group.append(line);
+    for (const fork of forks) {
+      const length = 9 + Math.random() * 13;
+      const endX = Math.max(2, Math.min(318, fork.x + Math.cos(fork.angle) * length));
+      const endY = Math.max(2, Math.min(318, fork.y + Math.sin(fork.angle) * length));
+      const branch = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      branch.classList.add("crack-branch");
+      branch.setAttribute("d", `M ${fork.x.toFixed(1)} ${fork.y.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)}`);
+      group.append(branch);
+    }
   }
+  cracks.append(group);
 }
 
 function clipCell(polygon, point, other) {
@@ -599,6 +622,7 @@ async function refreshLibrary() {
     if (!materials[frozen]) freeze("ice", false);
     else if (frozen.startsWith("custom-")) {
       $("frozen-filling").src = materials[frozen].image;
+      $("cracks").style.setProperty("--crack-mask", 'url("' + materials[frozen].image + '")');
       $("frozen-object").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
       $("filling-glints").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
     }
