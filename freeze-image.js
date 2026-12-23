@@ -3,12 +3,13 @@ const shellWidth = 48;
 let texturePromise;
 
 function canvas() {
-  const element = document.createElement("canvas");
+  const element = typeof document === "undefined" ? new OffscreenCanvas(size, size) : document.createElement("canvas");
   element.width = element.height = size;
   return element;
 }
 
 async function loadBlob(blob) {
+  if (typeof document === "undefined") return createImageBitmap(blob);
   const url = URL.createObjectURL(blob);
   try {
     const image = new Image();
@@ -21,6 +22,12 @@ async function loadBlob(blob) {
 }
 
 function getTexture() {
+  if (typeof document === "undefined") {
+    texturePromise ??= fetch(new URL("./assets/ice-clear-texture.webp", import.meta.url))
+      .then(response => { if (!response.ok) throw new Error("冰层素材加载失败"); return response.blob(); })
+      .then(blob => createImageBitmap(blob));
+    return texturePromise;
+  }
   texturePromise ??= new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
@@ -101,7 +108,7 @@ function makeIceMask(subject, texture) {
   const softSubjectPixels = subjectContext.getImageData(0, 0, size, size).data;
 
   // A softly varying grain makes frost accumulate unevenly around the ice edge.
-  const grainSource = document.createElement("canvas");
+  const grainSource = canvas();
   grainSource.width = grainSource.height = 64;
   const grainContext = grainSource.getContext("2d");
   const grainPixels = grainContext.createImageData(64, 64);
@@ -195,14 +202,16 @@ function maskLayer(layer, mask) {
 
 export async function createFrozenImage(blob, { includeMetrics = false } = {}) {
   const [image, texture] = await Promise.all([loadBlob(blob), getTexture()]);
+  const imageWidth = image.naturalWidth || image.width;
+  const imageHeight = image.naturalHeight || image.height;
   const subject = canvas();
   const subjectContext = subject.getContext("2d");
   // Fit the visible subject rather than the source canvas, so transparent
   // margins in uploads do not make the finished squishy unexpectedly tiny.
-  const sampleScale = Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight));
-  const sample = document.createElement("canvas");
-  sample.width = Math.max(1, Math.round(image.naturalWidth * sampleScale));
-  sample.height = Math.max(1, Math.round(image.naturalHeight * sampleScale));
+  const sampleScale = Math.min(1, 768 / Math.max(imageWidth, imageHeight));
+  const sample = canvas();
+  sample.width = Math.max(1, Math.round(imageWidth * sampleScale));
+  sample.height = Math.max(1, Math.round(imageHeight * sampleScale));
   const sampleContext = sample.getContext("2d", { willReadFrequently: true });
   sampleContext.drawImage(image, 0, 0, sample.width, sample.height);
   const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
@@ -217,10 +226,10 @@ export async function createFrozenImage(blob, { includeMetrics = false } = {}) {
   if (maxX < 0) throw new Error("图片没有可见的主体");
   minX = Math.max(0, minX - 2); minY = Math.max(0, minY - 2);
   maxX = Math.min(sample.width - 1, maxX + 2); maxY = Math.min(sample.height - 1, maxY + 2);
-  const sourceX = minX / sample.width * image.naturalWidth;
-  const sourceY = minY / sample.height * image.naturalHeight;
-  const sourceWidth = (maxX - minX + 1) / sample.width * image.naturalWidth;
-  const sourceHeight = (maxY - minY + 1) / sample.height * image.naturalHeight;
+  const sourceX = minX / sample.width * imageWidth;
+  const sourceY = minY / sample.height * imageHeight;
+  const sourceWidth = (maxX - minX + 1) / sample.width * imageWidth;
+  const sourceHeight = (maxY - minY + 1) / sample.height * imageHeight;
   const aspect = Math.min(sourceWidth, sourceHeight) / Math.max(sourceWidth, sourceHeight);
   const touchScale = Math.max(.55, Math.min(1, .5 + aspect * .6));
   const scale = Math.min(360 / sourceWidth, 360 / sourceHeight);
@@ -279,6 +288,11 @@ export async function createFrozenImage(blob, { includeMetrics = false } = {}) {
   context.drawImage(surface, 0, 0);
   context.drawImage(frost, 0, 0);
   context.drawImage(rim, 0, 0);
+  if (typeof output.convertToBlob === "function") {
+    const result = await output.convertToBlob({ type: "image/png" });
+    image.close?.();
+    return includeMetrics ? { image: result, touchScale } : result;
+  }
   return new Promise((resolve, reject) => {
     output.toBlob(result => result ? resolve(includeMetrics ? { image: result, touchScale } : result) : reject(new Error("冰层生成失败")), "image/png");
   });

@@ -1,7 +1,7 @@
-import { playSound } from "./audio.js";
+import { playSound, stopSounds } from "./audio.js?v=21";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
-import { createFrozenImage } from "./freeze-image.js?v=19";
+import { createFrozenImage } from "./freeze-image.js?v=21";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -71,6 +71,52 @@ let lastSqueeze = 0;
 let feel = "slow";
 const libraryURLs = new Map();
 const frozenCache = new Map();
+let freezeWorker;
+let freezeRequestId = 0;
+const freezeRequests = new Map();
+
+function createFrozenOffThread(image) {
+  if (!window.Worker || !window.OffscreenCanvas) return createFrozenImage(image, { includeMetrics: true });
+  if (!freezeWorker) {
+    try {
+      freezeWorker = new Worker(new URL("./freeze-image-worker.js?v=21", import.meta.url), { type: "module" });
+    } catch {
+      return createFrozenImage(image, { includeMetrics: true });
+    }
+    freezeWorker.addEventListener("message", ({ data }) => {
+      const request = freezeRequests.get(data.id);
+      if (!request) return;
+      freezeRequests.delete(data.id);
+      if (data.error) request.reject(new Error(data.error));
+      else request.resolve(data.result);
+    });
+    freezeWorker.addEventListener("error", () => {
+      freezeWorker?.terminate();
+      freezeWorker = null;
+      for (const request of freezeRequests.values()) request.reject(new Error("后台处理不可用"));
+      freezeRequests.clear();
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const id = ++freezeRequestId;
+    freezeRequests.set(id, { resolve, reject });
+    freezeWorker.postMessage({ id, image });
+  }).catch(() => createFrozenImage(image, { includeMetrics: true }));
+}
+
+// Decode preset artwork in idle time so the first switch does not wait for it.
+const preloadedImages = [];
+function preloadMaterials() {
+  for (const material of Object.values(materials)) {
+    if (!material.frozenImage) continue;
+    const image = new Image();
+    preloadedImages.push(image);
+    image.src = material.frozenImage;
+    image.decode().catch(() => {});
+  }
+}
+if ("requestIdleCallback" in window) requestIdleCallback(preloadMaterials, { timeout: 1800 });
+else setTimeout(preloadMaterials, 300);
 let libraryRefreshVersion = 0;
 const touches = new Map();
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -470,7 +516,7 @@ function strike(x, y, fromKeyboard = false) {
 
 function squeezeSound() {
   const now = performance.now();
-  if (now - lastSqueeze < (bagged ? 210 : 285)) return;
+  if (now - lastSqueeze < 650) return;
   lastSqueeze = now;
   sound(bagged ? "bag" : "squeeze");
 }
@@ -502,7 +548,7 @@ target.addEventListener("pointerdown", (event) => {
       const primary = touches.values().next().value;
       if (!primary) return;
       squeezeSound();
-    }, bagged ? 235 : 460);
+    }, 720);
     particles(event.clientX, event.clientY, bagged ? 3 : 6, 42);
   } else if (touches.size === 2) {
     const [first, second] = touches.values();
@@ -559,6 +605,7 @@ hammerTool.addEventListener("animationend", () => hammerTool.classList.remove("i
 window.addEventListener("blur", release);
 $("sound").addEventListener("click", () => {
   muted = !muted;
+  if (muted) stopSounds();
   try { localStorage.setItem("ice-lab-muted", String(muted)); } catch {}
   updateSound();
   sound("freeze");
@@ -615,7 +662,7 @@ async function refreshLibrary() {
     const rendered = await Promise.all(items.map(async item => {
       const key = item.id + ":" + (item.iceRevision || "original");
       if (!frozenCache.has(key)) {
-        const result = createFrozenImage(item.image, { includeMetrics: true }).catch(() => {
+        const result = createFrozenOffThread(item.image).catch(() => {
           frozenCache.delete(key);
           return null;
         });

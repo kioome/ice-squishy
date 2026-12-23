@@ -1,5 +1,54 @@
 let context;
 let noise;
+const sampleFiles = { hammer: "ice", shatter: "ice", bag: "bag", squeeze: "squeeze" };
+const sampleData = new Map();
+const decodedSamples = new Map();
+const playingSamples = new Set();
+let soundGeneration = 0;
+
+// Fetch in advance; decoding begins on the first user gesture, after the
+// browser has allowed audio playback.
+for (const name of new Set(Object.values(sampleFiles))) {
+  sampleData.set(name, fetch(new URL(`./assets/sounds/${name}.mp3`, import.meta.url))
+    .then(response => { if (!response.ok) throw new Error("音效加载失败"); return response.arrayBuffer(); })
+    .catch(() => null));
+}
+
+export function stopSounds() {
+  soundGeneration++;
+  for (const source of playingSamples) {
+    try { source.stop(); } catch {}
+  }
+  playingSamples.clear();
+}
+
+function playSample(type) {
+  const name = sampleFiles[type];
+  if (!name) return false;
+  if (!decodedSamples.has(name)) {
+    decodedSamples.set(name, sampleData.get(name).then(data => data ? context.decodeAudioData(data.slice(0)) : null).catch(() => null));
+  }
+  const generation = soundGeneration;
+  const requestedAt = performance.now();
+  decodedSamples.get(name).then(buffer => {
+    if (!buffer || generation !== soundGeneration || performance.now() - requestedAt > 600) return;
+    const start = context.currentTime + .005;
+    const play = (delay, volume) => {
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      source.playbackRate.value = .97 + Math.random() * .06;
+      gain.gain.value = volume;
+      source.connect(gain).connect(context.destination);
+      playingSamples.add(source);
+      source.onended = () => { playingSamples.delete(source); source.disconnect(); gain.disconnect(); };
+      source.start(start + delay);
+    };
+    play(0, type === "shatter" ? .75 : 1);
+    if (type === "shatter") play(.1, .45);
+  });
+  return true;
+}
 
 export function playSound(type) {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -7,6 +56,7 @@ export function playSound(type) {
 
   context ??= new AudioContext();
   if (context.state === "suspended") context.resume().catch(() => {});
+  if (playSample(type)) return;
   if (!noise) {
     noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
     const samples = noise.getChannelData(0);
