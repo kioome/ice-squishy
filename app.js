@@ -61,6 +61,7 @@ let mode = "squeeze";
 let bagged = true;
 let muted = false;
 let hits = 0;
+let hitsToShatter;
 let damage = 0;
 let shattered = false;
 let impactPoints = [];
@@ -342,6 +343,7 @@ function freeze(item, announce = true) {
   $("refreeze").disabled = false;
   frozen = item;
   hits = 0;
+  hitsToShatter = Math.random() < .5 ? 14 : 15;
   damage = 0;
   shattered = false;
   impactPoints = [];
@@ -518,8 +520,8 @@ function strike(x, y, fromKeyboard = false) {
   if (shattered) return;
   arena.classList.remove("is-freezing");
   hits++;
-  damage = Math.min(1, damage + .075 + Math.random() * .10);
-  shattered = damage >= 1;
+  damage = hits / hitsToShatter;
+  shattered = hits >= hitsToShatter;
   addCracks(x, y);
   const area = arena.getBoundingClientRect();
   hammerTool.style.left = Math.min(area.width - 66, Math.max(7, x - area.left + 5)) + "px";
