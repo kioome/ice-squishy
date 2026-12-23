@@ -193,7 +193,7 @@ function maskLayer(layer, mask) {
   context.globalCompositeOperation = "source-over";
 }
 
-export async function createFrozenImage(blob) {
+export async function createFrozenImage(blob, { includeMetrics = false } = {}) {
   const [image, texture] = await Promise.all([loadBlob(blob), getTexture()]);
   const subject = canvas();
   const subjectContext = subject.getContext("2d");
@@ -221,6 +221,8 @@ export async function createFrozenImage(blob) {
   const sourceY = minY / sample.height * image.naturalHeight;
   const sourceWidth = (maxX - minX + 1) / sample.width * image.naturalWidth;
   const sourceHeight = (maxY - minY + 1) / sample.height * image.naturalHeight;
+  const aspect = Math.min(sourceWidth, sourceHeight) / Math.max(sourceWidth, sourceHeight);
+  const touchScale = Math.max(.55, Math.min(1, .5 + aspect * .6));
   const scale = Math.min(360 / sourceWidth, 360 / sourceHeight);
   const width = sourceWidth * scale;
   const height = sourceHeight * scale;
@@ -278,6 +280,6 @@ export async function createFrozenImage(blob) {
   context.drawImage(frost, 0, 0);
   context.drawImage(rim, 0, 0);
   return new Promise((resolve, reject) => {
-    output.toBlob(result => result ? resolve(result) : reject(new Error("冰层生成失败")), "image/png");
+    output.toBlob(result => result ? resolve(includeMetrics ? { image: result, touchScale } : result) : reject(new Error("冰层生成失败")), "image/png");
   });
 }

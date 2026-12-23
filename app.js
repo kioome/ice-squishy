@@ -1,7 +1,7 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
-import { createFrozenImage } from "./freeze-image.js?v=18";
+import { createFrozenImage } from "./freeze-image.js?v=19";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -45,7 +45,7 @@ const materials = {
   grape: { name: "青提冰块", image: "./assets/grape.webp", frozenImage: "./assets/frozen-grape.webp" },
   apple: { name: "苹果冰块", image: "./assets/red-apple.webp", frozenImage: "./assets/frozen-apple.webp" },
   cake: { name: "小蛋糕冰块", image: "./assets/cake.webp?v=17", frozenImage: "./assets/frozen-cake.webp?v=17" },
-  tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15" },
+  tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15", touchScale: .58 },
 };
 
 function materialSize(item, material) {
@@ -144,11 +144,12 @@ function drawDeformation(points, intensity) {
     $("bag-wrinkles").style.background = "";
     return;
   }
+  const touchScale = materials[frozen]?.touchScale ?? 1;
   $("bag-wrinkles").style.background = points.map(point => {
     const x = (point.x + .18) / 1.36 * 100;
     const y = (point.y + .18) / 1.36 * 100;
     const alpha = Math.min(.55, .4 * intensity * point.strength);
-    return `radial-gradient(ellipse 21% 12% at ${x}% ${y}%, transparent 35%, rgba(255,255,255,${alpha}) 38%, transparent 43%, rgba(220,240,255,${alpha * .55}) 56%, transparent 60%)`;
+    return `radial-gradient(ellipse ${21 * touchScale}% ${12 * touchScale}% at ${x}% ${y}%, transparent 35%, rgba(255,255,255,${alpha}) 38%, transparent 43%, rgba(220,240,255,${alpha * .55}) 56%, transparent 60%)`;
   }).join(",");
   const width = displacementCanvas.width;
   const map = displacementContext.createImageData(width, width);
@@ -160,7 +161,7 @@ function drawDeformation(points, intensity) {
         const dx = x / width * 1.7 - .35 - point.x;
         const dy = y / width * 1.7 - .35 - point.y;
         const distance = dx * dx + dy * dy;
-        const influence = Math.exp(-distance / .018) * intensity * point.strength;
+        const influence = Math.exp(-distance / (.018 * touchScale * touchScale)) * intensity * point.strength;
         // Sampling away from the fingertip pulls the surface into a local dimple.
         red += dx * influence * 210;
         green += dy * influence * 210;
@@ -174,9 +175,9 @@ function drawDeformation(points, intensity) {
           const nearY = y / width * 1.7 - .35 - (point.startY + point.dragY * .55);
           // The grabbed corner follows the finger, while the pull falls away
           // quickly across the rest of the object.
-          const grip = Math.exp(-(nearX * nearX + nearY * nearY) / .07);
-          red -= point.dragX * 255 * .48 * grip * intensity;
-          green -= point.dragY * 255 * .48 * grip * intensity;
+          const grip = Math.exp(-(nearX * nearX + nearY * nearY) / (.07 * touchScale * touchScale));
+          red -= point.dragX * 255 * .48 * touchScale * grip * intensity;
+          green -= point.dragY * 255 * .48 * touchScale * grip * intensity;
         }
       }
       const index = (y * width + x) * 4;
@@ -210,7 +211,7 @@ function moveDeformation() {
   if (touches.size === 2 && initialPinchDistance) {
     const [first, second] = touches.values();
     const distance = Math.hypot(first.x - second.x, first.y - second.y);
-    const compression = Math.max(0, Math.min(.3, (initialPinchDistance - distance) / rect.width * .7));
+    const compression = Math.max(0, Math.min(.3, (initialPinchDistance - distance) / rect.width * .7)) * (materials[frozen]?.touchScale ?? 1);
     iceBody.style.setProperty("--stretch", String(1 - compression));
     iceBody.style.setProperty("--squash", String(1 + compression * .5));
   }
@@ -594,7 +595,7 @@ async function refreshLibrary() {
     const rendered = await Promise.all(items.map(async item => {
       const key = item.id + ":" + (item.iceRevision || "original");
       if (!frozenCache.has(key)) {
-        const result = createFrozenImage(item.image).catch(() => {
+        const result = createFrozenImage(item.image, { includeMetrics: true }).catch(() => {
           frozenCache.delete(key);
           return null;
         });
@@ -617,9 +618,9 @@ async function refreshLibrary() {
     items.forEach((item, index) => {
       const key = "custom-" + item.id;
       const url = URL.createObjectURL(item.image);
-      const frozenURL = rendered[index] ? URL.createObjectURL(rendered[index]) : null;
+      const frozenURL = rendered[index] ? URL.createObjectURL(rendered[index].image) : null;
       libraryURLs.set(item.id, [url, ...(frozenURL ? [frozenURL] : [])]);
-      materials[key] = { name: "我的捏捏 " + (index + 1), image: url, frozenImage: frozenURL };
+      materials[key] = { name: "我的捏捏 " + (index + 1), image: url, frozenImage: frozenURL, touchScale: rendered[index]?.touchScale ?? 1 };
       const entry = document.createElement("div");
       entry.className = "library-entry";
       const choose = document.createElement("button");
