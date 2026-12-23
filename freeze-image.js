@@ -21,19 +21,23 @@ async function loadBlob(blob) {
 }
 
 function getTexture() {
-  texturePromise ??= new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => {
-      texturePromise = undefined;
-      reject(new Error("冰层素材加载失败"));
-    };
-    image.src = new URL("./assets/ice-clear-texture.webp", import.meta.url).href;
+  texturePromise ??= Promise.all(
+    ["ice-clear-surface.webp", "ice-clear-optical.webp"].map(name =>
+      new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("冰层素材加载失败"));
+        image.src = new URL("./assets/" + name, import.meta.url).href;
+      })
+    )
+  ).catch(error => {
+    texturePromise = undefined;
+    throw error;
   });
   return texturePromise;
 }
 
-function makeIceMask(subject, texture) {
+function makeIceMask(subject, textures) {
   const source = subject.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, size, size);
   const distance = new Float32Array(size * size);
   const diagonal = Math.SQRT2;
@@ -125,8 +129,12 @@ function makeIceMask(subject, texture) {
   const rimPixels = rimContext.createImageData(size, size);
   const crystal = canvas();
   const crystalContext = crystal.getContext("2d", { willReadFrequently: true });
-  crystalContext.drawImage(texture, 0, 0, size, size);
+  crystalContext.drawImage(textures[1], 0, 0, size, size);
   const crystalPixels = crystalContext.getImageData(0, 0, size, size);
+  const opticalTexture = canvas();
+  const opticalContext = opticalTexture.getContext("2d", { willReadFrequently: true });
+  opticalContext.drawImage(textures[0], 0, 0, size, size);
+  const opticalPixels = opticalContext.getImageData(0, 0, size, size).data;
   for (let i = 3; i < crystalPixels.data.length; i += 4) crystalPixels.data[i] = 0;
   const frost = canvas();
   const frostContext = frost.getContext("2d");
@@ -144,18 +152,23 @@ function makeIceMask(subject, texture) {
       const onIce = distance[pixelIndex] > 1 && edgeDepth > 0;
       const thickness = Math.max(0, Math.min(1, distance[pixelIndex] / shellWidth));
       const transition = Math.max(0, Math.min(1, (distance[pixelIndex] - 1) / 9));
-      // The high-contrast caustics stay in the transparent ice surrounding
-      // the subject; the subject itself remains clearly visible through it.
-      crystalPixels.data[i + 3] = alpha * transition * (.29 + .34 * thickness) * 255;
+      // Fine reflections are strongest near the outside of the clear shell.
+      const edgeReflection = Math.exp(-(((edgeDepth - 5) / 9) ** 2)) * .15;
+      const totalReflection = .6 + edgeReflection;
+      for (let channel = 0; channel < 3; channel++) {
+        crystalPixels.data[i + channel] =
+          (crystalPixels.data[i + channel] * .6 + opticalPixels[i + channel] * edgeReflection) / totalReflection;
+      }
+      crystalPixels.data[i + 3] = alpha * transition * (.19 + .32 * thickness) * 255;
       const grainValue = grainValues[i] / 255;
       const variation = .68 + .32 * Math.sin(x * .071 + y * .039);
       const bandOffset = (grainValue - .5) * 4 + Math.sin(x * .036 - y * .021) * 2;
       const darkBand = onIce
-        ? (Math.exp(-(((edgeDepth - 2 - bandOffset) / 3) ** 2)) * .2
-          + Math.exp(-(((edgeDepth - 11 - bandOffset) / 5) ** 2)) * .13) * alpha * variation
+        ? (Math.exp(-(((edgeDepth - 2 - bandOffset) / 3) ** 2)) * .1
+          + Math.exp(-(((edgeDepth - 11 - bandOffset) / 5) ** 2)) * .06) * alpha * variation
         : 0;
       const lightBand = onIce
-        ? Math.exp(-(((edgeDepth - 5 - bandOffset) / 3) ** 2)) * .32 * alpha * (.55 + .45 * grainValue)
+        ? Math.exp(-(((edgeDepth - 5 - bandOffset) / 3) ** 2)) * .16 * alpha * (.55 + .45 * grainValue)
         : 0;
       const shine = Math.min(.7, lightBand + light * alpha * .13 + edge * .08);
       const total = Math.min(.86, darkBand + shine);
@@ -194,7 +207,7 @@ function maskLayer(layer, mask) {
 }
 
 export async function createFrozenImage(blob) {
-  const [image, texture] = await Promise.all([loadBlob(blob), getTexture()]);
+  const [image, textures] = await Promise.all([loadBlob(blob), getTexture()]);
   const subject = canvas();
   const subjectContext = subject.getContext("2d");
   const scale = Math.min(330 / image.naturalWidth, 330 / image.naturalHeight);
@@ -202,16 +215,16 @@ export async function createFrozenImage(blob) {
   const height = image.naturalHeight * scale;
   subjectContext.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
 
-  const { mask, rim, frost, crystal } = makeIceMask(subject, texture);
+  const { mask, rim, frost, crystal } = makeIceMask(subject, textures);
   const ice = canvas();
   const iceContext = ice.getContext("2d");
-  iceContext.fillStyle = "rgba(205, 231, 239, .12)";
+  iceContext.fillStyle = "rgba(205, 231, 239, .06)";
   iceContext.fillRect(0, 0, size, size);
   // A softened, enlarged echo of the subject gives the surrounding ice a
   // little of the refraction visible at a thick transparent edge.
   iceContext.save();
-  iceContext.globalAlpha = .16;
-  iceContext.filter = "blur(5px)";
+  iceContext.globalAlpha = .05;
+  iceContext.filter = "blur(2px)";
   iceContext.translate(size / 2, size / 2);
   iceContext.scale(1.16, 1.16);
   iceContext.drawImage(subject, -size / 2, -size / 2);
@@ -222,7 +235,7 @@ export async function createFrozenImage(blob) {
   const surface = canvas();
   const surfaceContext = surface.getContext("2d");
   surfaceContext.globalAlpha = .045;
-  surfaceContext.drawImage(texture, 0, 0, size, size);
+  surfaceContext.drawImage(textures[0], 0, 0, size, size);
   surfaceContext.globalAlpha = 1;
   const reflection = surfaceContext.createLinearGradient(0, 0, size, size);
   reflection.addColorStop(0, "rgba(255, 255, 255, .03)");
