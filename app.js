@@ -180,7 +180,6 @@ function showMaterial(item) {
 const displacementCanvas = document.createElement("canvas");
 displacementCanvas.width = displacementCanvas.height = 80;
 const displacementContext = displacementCanvas.getContext("2d");
-const displacementField = new Float32Array(displacementCanvas.width ** 2 * 2);
 let deformationFrame;
 let recoveryFrame;
 let recoveringPresses = [];
@@ -242,35 +241,12 @@ function drawDeformation(points) {
           green -= point.dragY * 255 * .48 * touchScale * grip * intensity;
         }
       }
-      const index = (y * width + x) * 2;
-      displacementField[index] = red - 128;
-      displacementField[index + 1] = green - 128;
+      const index = (y * width + x) * 4;
+      map.data[index] = red;
+      map.data[index + 1] = green;
+      map.data[index + 2] = 128;
+      map.data[index + 3] = 255;
     }
-  }
-
-  // Limit how fast displacement changes between samples. A steeper field
-  // folds the image back on itself and can pull transparent pixels inside it.
-  let horizontalSlope = 0;
-  let verticalSlope = 0;
-  for (let y = 0; y < width; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 2;
-      if (x > 0) horizontalSlope = Math.max(horizontalSlope,
-        Math.hypot(displacementField[i] - displacementField[i - 2],
-          displacementField[i + 1] - displacementField[i - 1]));
-      if (y > 0) verticalSlope = Math.max(verticalSlope,
-        Math.hypot(displacementField[i] - displacementField[i - 2 * width],
-          displacementField[i + 1] - displacementField[i + 1 - 2 * width]));
-    }
-  }
-  const slopeLimit = 255 * 1.7 / width * .72;
-  const slope = Math.hypot(horizontalSlope, verticalSlope);
-  const strength = slope > slopeLimit ? slopeLimit / slope : 1;
-  for (let i = 0; i < displacementField.length; i += 2) {
-    map.data[i * 2] = 128 + displacementField[i] * strength;
-    map.data[i * 2 + 1] = 128 + displacementField[i + 1] * strength;
-    map.data[i * 2 + 2] = 128;
-    map.data[i * 2 + 3] = 255;
   }
   displacementContext.putImageData(map, 0, 0);
   const mapURL = displacementCanvas.toDataURL();
