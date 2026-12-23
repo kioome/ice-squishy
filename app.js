@@ -1,4 +1,4 @@
-import { playSound, stopSounds } from "./audio.js?v=22";
+import { playSound, stopSounds } from "./audio.js?v=23";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
 import { createFrozenImage } from "./freeze-image.js?v=21";
@@ -488,7 +488,7 @@ function strike(x, y, fromKeyboard = false) {
   if (shattered) return;
   arena.classList.remove("is-freezing");
   hits++;
-  damage = Math.min(1, damage + .11 + Math.random() * .14);
+  damage = Math.min(1, damage + .075 + Math.random() * .10);
   shattered = damage >= 1;
   addCracks(x, y);
   const area = arena.getBoundingClientRect();
@@ -516,7 +516,8 @@ function strike(x, y, fromKeyboard = false) {
     }, 350);
   }
   updateArena();
-  sound(shattered ? "shatter" : "hammer");
+  sound("hammer");
+  sound(shattered ? "shatter" : "crack");
 }
 
 function squeezeSound() {

@@ -1,6 +1,6 @@
 let context;
 let noise;
-const sampleFiles = { hammer: "ice", shatter: "ice", bag: "bag", "bag-slow-press": "bag-slow-press", "bag-slow-release": "bag-slow-release", squeeze: "squeeze" };
+const sampleFiles = { hammer: "ice-tap", bag: "bag", "bag-slow-press": "bag-slow-press", "bag-slow-release": "bag-slow-release", squeeze: "squeeze" };
 const sampleData = new Map();
 const decodedSamples = new Map();
 const playingSamples = new Set();
@@ -44,8 +44,7 @@ function playSample(type) {
       source.onended = () => { playingSamples.delete(source); source.disconnect(); gain.disconnect(); };
       source.start(start + delay);
     };
-    play(0, type === "shatter" ? .75 : 1);
-    if (type === "shatter") play(.1, .45);
+    play(0, 1);
   });
   return true;
 }
@@ -105,16 +104,18 @@ export function playSound(type) {
       }
       burst(0.015, 0.13, 780, 0.06);
       break;
-    case "hammer":
+    case "crack":
     case "shatter": {
       const shatter = type === "shatter";
-      tone(0, 0.12, 192, 68, 0.22, "triangle");
-      burst(0, 0.07, 1040, 0.24);
-      burst(0.008, 0.09, 3300, 0.19);
-      for (let i = 0; i < (shatter ? 9 : 3); i++) {
-        burst(0.017 + i * 0.026, 0.05 + Math.random() * 0.085, 2200 + Math.random() * 3500, 0.08 + Math.random() * 0.06);
+      burst(.045, .025, 2600, shatter ? .17 : .085, "bandpass", .8);
+      burst(.062, .04, 1450, shatter ? .09 : .035);
+      if (shatter) {
+        for (let i = 0; i < 7; i++) {
+          const delay = .085 + i * .032 + Math.random() * .02;
+          const frequency = 1700 + Math.random() * 2800;
+          burst(delay, .028 + Math.random() * .037, frequency, .12 / (1 + i * .28));
+        }
       }
-      tone(0.014, 0.13, 1760, 1350, 0.041);
       break;
     }
     case "freeze":
