@@ -34,6 +34,8 @@ document.querySelectorAll("[data-icon]").forEach((element) => setIcon(element, e
 const arena = $("arena");
 const target = $("ice-target");
 const iceBody = $("ice-body");
+const iceContent = $("ice-content");
+const bagImage = document.querySelector(".bag-image");
 const effects = $("effects");
 const hammerTool = $("hammer-tool");
 const hint = $("stage-hint");
@@ -130,7 +132,8 @@ let initialPinchDistance = 0;
 
 function drawDeformation(points, intensity) {
   if (!points.length || intensity <= .002) {
-    iceBody.style.filter = "";
+    iceContent.style.filter = "";
+    bagImage.style.filter = "";
     $("bag-wrinkles").style.background = "";
     return;
   }
@@ -160,15 +163,13 @@ function drawDeformation(points, intensity) {
         if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
         else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
         if (point.dragX || point.dragY) {
-          const midX = point.startX + point.dragX / 2;
-          const midY = point.startY + point.dragY / 2;
-          const fromMidX = x / width * 1.7 - .35 - midX;
-          const fromMidY = y / width * 1.7 - .35 - midY;
-          const dragLength = Math.hypot(point.dragX, point.dragY);
-          const spread = .028 + dragLength * .3;
-          const grip = Math.exp(-(fromMidX * fromMidX + fromMidY * fromMidY) / spread);
-          red -= point.dragX * 255 * grip * intensity;
-          green -= point.dragY * 255 * grip * intensity;
+          const nearX = x / width * 1.7 - .35 - (point.startX + point.dragX * .55);
+          const nearY = y / width * 1.7 - .35 - (point.startY + point.dragY * .55);
+          // The grabbed corner follows the finger, while the pull falls away
+          // quickly across the rest of the object.
+          const grip = Math.exp(-(nearX * nearX + nearY * nearY) / .07);
+          red -= point.dragX * 255 * .48 * grip * intensity;
+          green -= point.dragY * 255 * .48 * grip * intensity;
         }
       }
       const index = (y * width + x) * 4;
@@ -179,8 +180,11 @@ function drawDeformation(points, intensity) {
     }
   }
   displacementContext.putImageData(map, 0, 0);
-  $("squish-map").setAttribute("href", displacementCanvas.toDataURL());
-  iceBody.style.filter = "url(#squish-filter)";
+  const mapURL = displacementCanvas.toDataURL();
+  $("squish-map").setAttribute("href", mapURL);
+  $("bag-squish-map").setAttribute("href", mapURL);
+  iceContent.style.filter = "url(#squish-filter)";
+  if (bagged) bagImage.style.filter = "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)";
 }
 
 function moveDeformation() {

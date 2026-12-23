@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=15">
-  <script type="module" src="./app.js?v=15"></script>
+  <link rel="stylesheet" href="./style.css?v=16">
+  <script type="module" src="./app.js?v=16"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -20,6 +20,10 @@
       <filter id="squish-filter" x="-35%" y="-35%" width="170%" height="170%" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
         <feImage id="squish-map" x="-.35" y="-.35" width="1.7" height="1.7" preserveAspectRatio="none" result="map"></feImage>
         <feDisplacementMap in="SourceGraphic" in2="map" scale="1" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+      </filter>
+      <filter id="bag-squish-filter" x="-20%" y="-20%" width="140%" height="140%" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+        <feImage id="bag-squish-map" x="-.2" y="-.2" width="1.4" height="1.4" preserveAspectRatio="none" result="map"></feImage>
+        <feDisplacementMap in="SourceGraphic" in2="map" scale=".11" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
       </filter>
     </defs>
   </svg>
@@ -65,13 +69,15 @@
           <div class="ice-shadow" aria-hidden="true"></div>
           <button type="button" class="ice-target" id="ice-target" aria-label="按住或拖动冰块" aria-describedby="stage-hint">
             <span class="ice-body" id="ice-body">
-              <img class="ice-image" src="./assets/ice.webp" alt="" draggable="false">
-              <span class="frozen-object" id="frozen-object" hidden>
-                <span class="ice-shell" aria-hidden="true"></span>
-                <img class="frozen-filling" id="frozen-filling" alt="" draggable="false">
-                <span class="filling-glints" id="filling-glints"></span>
+              <span class="ice-content" id="ice-content">
+                <img class="ice-image" src="./assets/ice.webp" alt="" draggable="false">
+                <span class="frozen-object" id="frozen-object" hidden>
+                  <span class="ice-shell" aria-hidden="true"></span>
+                  <img class="frozen-filling" id="frozen-filling" alt="" draggable="false">
+                  <span class="filling-glints" id="filling-glints"></span>
+                </span>
+                <svg class="cracks" id="cracks" viewBox="0 0 320 320" aria-hidden="true"></svg>
               </span>
-              <svg class="cracks" id="cracks" viewBox="0 0 320 320" aria-hidden="true"></svg>
               <img class="bag-image" src="./assets/bag.webp" alt="" draggable="false">
               <span class="bag-wrinkles" id="bag-wrinkles" aria-hidden="true"></span>
             </span>

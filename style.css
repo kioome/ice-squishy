@@ -200,6 +200,7 @@ img { max-width: 100%; }
   pointer-events: none;
 }
 .ice-target.is-pressed .ice-body { transition: transform .085s ease-out; }
+.ice-content { display: block; position: absolute; inset: 0; }
 .ice-body img { user-select: none; -webkit-user-drag: none; }
 .ice-image { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 12px 13px #5f9bd33d); }
 .frozen-object {
