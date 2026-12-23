@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=36">
+  <link rel="stylesheet" href="./style.css?v=37">
   <script type="module" src="./app.js?v=25"></script>
-  <script type="module" src="./match.js?v=35"></script>
+  <script type="module" src="./match.js?v=37"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -128,7 +128,15 @@
             <input id="match-files" class="sr-only" type="file" accept="image/*">
             <button type="button" id="match-default" hidden>恢复默认素材</button>
           </div>
-          <div class="match-status"><span>得分 <strong id="match-score">0</strong></span><span id="match-message" role="status"></span></div>
+          <div class="match-status match-goal">
+            <strong id="match-level"></strong>
+            <span>得分 <strong id="match-score">0</strong> / <span id="match-target"></span></span>
+            <span>剩余 <strong id="match-moves"></strong> 步</span>
+          </div>
+          <div class="match-status match-result">
+            <span id="match-message" role="status"></span>
+            <button type="button" class="match-reset" id="match-next" hidden></button>
+          </div>
           <div id="match-board" class="match-board" role="group" aria-label="冰块消消乐棋盘"></div>
         </section>
       </section>

@@ -14,6 +14,25 @@ const restore = document.querySelector("#match-default");
 const board = document.querySelector("#match-board");
 const scoreLabel = document.querySelector("#match-score");
 const message = document.querySelector("#match-message");
+const levels = [
+  { target: 240, moves: 12 }, { target: 320, moves: 12 },
+  { target: 400, moves: 13 }, { target: 480, moves: 13 },
+  { target: 550, moves: 14 }, { target: 640, moves: 14 },
+  { target: 720, moves: 15 }, { target: 800, moves: 15 },
+];
+const progressKey = "ice-workshop-match-level";
+const levelLabel = document.querySelector("#match-level");
+const targetLabel = document.querySelector("#match-target");
+const movesLabel = document.querySelector("#match-moves");
+const nextButton = document.querySelector("#match-next");
+const hintButton = document.querySelector("#match-hint");
+let level = 0;
+try {
+  const saved = Number(localStorage.getItem(progressKey));
+  if (Number.isInteger(saved) && levels[saved]) level = saved;
+} catch {}
+let moves;
+let outcome;
 const randomPiece = () => Math.floor(Math.random() * pieces.length);
 const pause = () => new Promise(resolve => setTimeout(resolve, 170));
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -106,7 +125,7 @@ const tiles = Array.from({ length: size ** 2 }, (_, index) => {
   image.draggable = false;
   button.append(image);
   button.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || busy || gesture) return;
+    if (event.button !== 0 || busy || outcome || gesture) return;
     skipClick = false;
     gesture = { id: event.pointerId, index, x: event.clientX, y: event.clientY };
     button.setPointerCapture(event.pointerId);
@@ -145,6 +164,13 @@ function render() {
     tile.firstElementChild.src = image;
   });
   scoreLabel.textContent = score;
+  levelLabel.textContent = "第 " + (level + 1) + " 关";
+  targetLabel.textContent = levels[level].target;
+  movesLabel.textContent = moves;
+  hintButton.disabled = Boolean(outcome);
+  nextButton.hidden = !outcome;
+  if (outcome) nextButton.textContent = outcome === "lost" ? "重试本关"
+    : level === levels.length - 1 ? "从第一关再玩" : "下一关";
 }
 
 async function slide(a, b) {
@@ -161,7 +187,7 @@ async function slide(a, b) {
 }
 
 async function select(index) {
-  if (busy) return;
+  if (busy || outcome) return;
   if (hinted.length) message.textContent = "";
   hinted = [];
   const previous = selected;
@@ -187,6 +213,7 @@ async function select(index) {
     swap(grid, previous, index);
     message.textContent = "这次没有连成三个";
   } else {
+    moves--;
     let combo = 0;
     while (removed.size) {
       combo++;
@@ -205,7 +232,14 @@ async function select(index) {
       }
       removed = matches(grid);
     }
-    if (!findMove(grid)) {
+    if (score >= levels[level].target) {
+      outcome = "won";
+      message.textContent = level === levels.length - 1 ? "全部关卡通关！" : "达成目标，通关！";
+      if (level + 1 < levels.length) saveLevel(level + 1);
+    } else if (moves === 0) {
+      outcome = "lost";
+      message.textContent = "步数用完，还差 " + (levels[level].target - score) + " 分";
+    } else if (!findMove(grid)) {
       grid = newGrid();
       message.textContent = "棋盘已重新排列";
     } else if (combo > 1) {
@@ -218,6 +252,10 @@ async function select(index) {
 
 function reset() {
   round++;
+  outcome = null;
+  moves = levels[level].moves;
+  gesture = null;
+  skipClick = false;
   hinted = [];
   for (const tile of tiles) for (const animation of tile.getAnimations()) animation.cancel();
   grid = newGrid();
@@ -278,13 +316,26 @@ restore.addEventListener("click", () => {
   render();
   message.textContent = "已恢复默认棋子";
 });
-document.querySelector("#match-hint").addEventListener("click", () => {
-  if (busy) return;
+hintButton.addEventListener("click", () => {
+  if (busy || outcome) return;
   hinted = findMove(grid) ?? [];
   selected = -1;
   message.textContent = hinted.length ? "交换亮起的两块冰" : "当前没有可消除的组合";
   render();
 });
+function saveLevel(index) {
+  try { localStorage.setItem(progressKey, String(index)); } catch {}
+}
+
+nextButton.addEventListener("click", () => {
+  if (outcome === "won") {
+    level = (level + 1) % levels.length;
+    saveLevel(level);
+  }
+  reset();
+  tiles[0].focus({ preventScroll: true });
+});
+
 document.querySelector("#match-reset").addEventListener("click", reset);
 reset();
 

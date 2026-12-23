@@ -622,3 +622,6 @@ img { max-width: 100%; }
 .match-tile { background: #c6e3ff; border-color: #a5cdef; }
 .match-tile[aria-pressed="true"] { background: #9acaff; }
 .match-tile.is-hinted { background: #92c9ff; outline: 2px solid #2461de; outline-offset: -2px; }
+.match-goal { padding: 8px 10px; border-radius: 9px; background: #e4f2ff; flex-wrap: wrap; }
+.match-goal > strong { color: #2450a0; }
+.match-hint:disabled { opacity: .5; cursor: default; }
