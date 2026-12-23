@@ -40,19 +40,20 @@ function swap(grid, a, b) {
   [grid[a], grid[b]] = [grid[b], grid[a]];
 }
 
-function hasMove(grid) {
-  return grid.some((piece, i) => {
+function findMove(grid) {
+  for (let i = 0; i < grid.length; i++) {
     const neighbors = [];
     if (i % size < size - 1) neighbors.push(i + 1);
     if (i < grid.length - size) neighbors.push(i + size);
-    return neighbors.some(j => {
-      if (piece === grid[j]) return false;
+    for (const j of neighbors) {
+      if (grid[i] === grid[j]) continue;
       swap(grid, i, j);
       const valid = matches(grid).size > 0;
       swap(grid, i, j);
-      return valid;
-    });
-  });
+      if (valid) return [i, j];
+    }
+  }
+  return null;
 }
 
 function newGrid() {
@@ -67,7 +68,7 @@ function newGrid() {
         || (i >= size * 2 && piece === grid[i - size] && piece === grid[i - size * 2]));
       grid.push(piece);
     }
-  } while (!hasMove(grid));
+  } while (!findMove(grid));
   return grid;
 }
 
@@ -92,6 +93,7 @@ function refill(grid, removed) {
 
 let grid;
 let selected = -1;
+let hinted = [];
 let score = 0;
 let busy = false;
 let round = 0;
@@ -137,6 +139,7 @@ function render() {
   tiles.forEach((tile, index) => {
     const { name, image } = pieces[grid[index]];
     tile.classList.remove("clearing");
+    tile.classList.toggle("is-hinted", hinted.includes(index));
     tile.setAttribute("aria-pressed", String(index === selected));
     tile.setAttribute("aria-label", name + "，第" + (Math.floor(index / size) + 1) + "行第" + (index % size + 1) + "列");
     tile.firstElementChild.src = image;
@@ -159,6 +162,8 @@ async function slide(a, b) {
 
 async function select(index) {
   if (busy) return;
+  if (hinted.length) message.textContent = "";
+  hinted = [];
   const previous = selected;
   const adjacent = previous >= 0
     && Math.abs(Math.floor(previous / size) - Math.floor(index / size)) + Math.abs(previous % size - index % size) === 1;
@@ -200,7 +205,7 @@ async function select(index) {
       }
       removed = matches(grid);
     }
-    if (!hasMove(grid)) {
+    if (!findMove(grid)) {
       grid = newGrid();
       message.textContent = "棋盘已重新排列";
     } else if (combo > 1) {
@@ -213,6 +218,7 @@ async function select(index) {
 
 function reset() {
   round++;
+  hinted = [];
   for (const tile of tiles) for (const animation of tile.getAnimations()) animation.cancel();
   grid = newGrid();
   selected = -1;
@@ -271,6 +277,13 @@ restore.addEventListener("click", () => {
   updatePicker();
   render();
   message.textContent = "已恢复默认棋子";
+});
+document.querySelector("#match-hint").addEventListener("click", () => {
+  if (busy) return;
+  hinted = findMove(grid) ?? [];
+  selected = -1;
+  message.textContent = hinted.length ? "交换亮起的两块冰" : "当前没有可消除的组合";
+  render();
 });
 document.querySelector("#match-reset").addEventListener("click", reset);
 reset();

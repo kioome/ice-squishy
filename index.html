@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=34">
+  <link rel="stylesheet" href="./style.css?v=35">
   <script type="module" src="./app.js?v=25"></script>
-  <script type="module" src="./match.js?v=34"></script>
+  <script type="module" src="./match.js?v=35"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -115,8 +115,11 @@
           <div class="stage-light" aria-hidden="true"></div>
           <div class="stage-grid" aria-hidden="true"></div>
           <div class="match-header">
-            <div><h2 id="match-title">冰块消消乐</h2><p>滑动棋子或点选相邻两块冰，横竖连成三个就能消除。</p></div>
-            <button type="button" class="match-reset" id="match-reset">重新开始</button>
+            <div><h2 class="specimen match-specimen" id="match-title"><span data-icon="snow" aria-hidden="true"></span>冰块消消乐</h2><p>滑动棋子或点选相邻两块冰，横竖连成三个就能消除。</p></div>
+            <div class="match-actions">
+              <button type="button" class="match-reset match-hint" id="match-hint">提示</button>
+              <button type="button" class="match-reset" id="match-reset">重新开始</button>
+            </div>
           </div>
           <div class="match-upload">
             <label for="match-piece">替换棋子</label>

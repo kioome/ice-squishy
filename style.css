@@ -617,3 +617,10 @@ img { max-width: 100%; }
 .match-tile { position: relative; }
 
 .match-board { overflow: hidden; }
+.match-header .match-specimen { position: static; font-size: 11px; }
+.match-header { align-items: flex-start; }
+.match-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; flex-shrink: 0; }
+.match-hint { background: #d6eaff; color: #2450a0; }
+.match-tile { background: #c6e3ff; border-color: #a5cdef; }
+.match-tile[aria-pressed="true"] { background: #9acaff; }
+.match-tile.is-hinted { background: #92c9ff; outline: 2px solid #2461de; outline-offset: -2px; }
