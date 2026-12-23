@@ -1,3 +1,5 @@
+import { createFrozenImage } from "./freeze-image.js?v=21";
+
 const size = 6;
 const presets = [
   { name: "草莓", image: "./assets/strawberry-frost-v2.webp" },
@@ -16,6 +18,9 @@ const scoreLabel = document.querySelector("#match-score");
 const message = document.querySelector("#match-message");
 const randomPiece = () => Math.floor(Math.random() * pieces.length);
 const pause = () => new Promise(resolve => setTimeout(resolve, 170));
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let gesture;
+let skipClick = false;
 
 function matches(grid) {
   const result = new Set();
@@ -69,15 +74,22 @@ function newGrid() {
 }
 
 function refill(grid, removed) {
+  const drops = [];
   for (let col = 0; col < size; col++) {
     let destination = (size - 1) * size + col;
     for (let i = destination; i >= 0; i -= size) {
       if (removed.has(i)) continue;
       grid[destination] = grid[i];
+      if (destination !== i) drops.push([destination, (destination - i) / size]);
       destination -= size;
     }
-    for (; destination >= 0; destination -= size) grid[destination] = randomPiece();
+    const newRows = Math.floor(destination / size) + 1;
+    for (; destination >= 0; destination -= size) {
+      grid[destination] = randomPiece();
+      drops.push([destination, newRows]);
+    }
   }
+  return drops;
 }
 
 let grid;
@@ -95,7 +107,32 @@ const tiles = Array.from({ length: size ** 2 }, (_, index) => {
   const glyph = document.createElement("span");
   glyph.setAttribute("aria-hidden", "true");
   button.append(image, glyph);
-  button.addEventListener("click", () => select(index));
+  button.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || busy || gesture) return;
+    skipClick = false;
+    gesture = { id: event.pointerId, index, x: event.clientX, y: event.clientY };
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener("pointerup", event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    gesture = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
+    skipClick = true;
+    const col = index % size + (Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0);
+    const row = Math.floor(index / size) + (Math.abs(dx) < Math.abs(dy) ? Math.sign(dy) : 0);
+    if (col < 0 || col >= size || row < 0 || row >= size) return;
+    selected = index;
+    void select(row * size + col);
+  });
+  button.addEventListener("lostpointercapture", event => {
+    if (gesture?.id === event.pointerId) gesture = null;
+  });
+  button.addEventListener("click", event => {
+    if (event.detail && skipClick) return;
+    void select(index);
+  });
   board.append(button);
   return button;
 });
@@ -107,13 +144,26 @@ function render() {
     tile.setAttribute("aria-pressed", String(index === selected));
     tile.setAttribute("aria-label", name + "，第" + (Math.floor(index / size) + 1) + "行第" + (index % size + 1) + "列");
     const [picture, glyph] = tile.children;
-    picture.hidden = !image;
+    picture.hidden = !image && !emoji;
     glyph.hidden = !emoji;
-    if (image) picture.src = image;
+    if (image || emoji) picture.src = image ?? "./assets/ice.webp";
     else picture.removeAttribute("src");
     glyph.textContent = emoji ?? "";
   });
   scoreLabel.textContent = score;
+}
+
+async function slide(a, b) {
+  if (reducedMotion.matches) return;
+  const first = tiles[a].getBoundingClientRect();
+  const second = tiles[b].getBoundingClientRect();
+  const dx = second.x - first.x;
+  const dy = second.y - first.y;
+  await Promise.allSettled([[a, dx, dy], [b, -dx, -dy]].map(([index, x, y]) =>
+    tiles[index].animate([
+      { transform: "translate(0, 0)", zIndex: 1 },
+      { transform: `translate(${x}px, ${y}px)`, zIndex: 1 },
+    ], { duration: 170, easing: "ease-in-out" }).finished));
 }
 
 async function select(index) {
@@ -130,11 +180,13 @@ async function select(index) {
   selected = -1;
   busy = true;
   message.textContent = "";
+  await slide(previous, index);
+  if (turn !== round) return;
   swap(grid, previous, index);
   render();
   let removed = matches(grid);
   if (!removed.size) {
-    await pause();
+    await slide(previous, index);
     if (turn !== round) return;
     swap(grid, previous, index);
     message.textContent = "这次没有连成三个";
@@ -146,8 +198,15 @@ async function select(index) {
       await pause();
       if (turn !== round) return;
       score += removed.size * 10 * combo;
-      refill(grid, removed);
+      const drops = refill(grid, removed);
       render();
+      if (!reducedMotion.matches) {
+        await Promise.allSettled(drops.map(([i, rows]) => tiles[i].animate([
+          { transform: `translateY(calc(-${rows * 100}% - ${rows * 4}px))`, opacity: .35 },
+          { transform: "translateY(0)", opacity: 1 },
+        ], { duration: 200, easing: "ease-out" }).finished));
+        if (turn !== round) return;
+      }
       removed = matches(grid);
     }
     if (!hasMove(grid)) {
@@ -163,6 +222,7 @@ async function select(index) {
 
 function reset() {
   round++;
+  for (const tile of tiles) for (const animation of tile.getAnimations()) animation.cancel();
   grid = newGrid();
   selected = -1;
   score = 0;
@@ -223,3 +283,43 @@ restore.addEventListener("click", () => {
 });
 document.querySelector("#match-reset").addEventListener("click", reset);
 reset();
+
+const matchMode = document.querySelector("#match-mode");
+const matchZone = document.querySelector("#match-zone");
+const icePlay = document.querySelector("#ice-play");
+const stageReset = document.querySelector("#stage-reset");
+function showMatch(enabled) {
+  matchZone.hidden = !enabled;
+  icePlay.hidden = enabled;
+  stageReset.hidden = enabled;
+  matchMode.setAttribute("aria-pressed", String(enabled));
+  const activeMode = document.querySelector("#arena").dataset.mode;
+  for (const button of document.querySelectorAll(".mode-switch [data-mode]")) {
+    const active = !enabled && button.dataset.mode === activeMode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+matchMode.addEventListener("click", () => showMatch(true));
+for (const button of document.querySelectorAll(".mode-switch [data-mode]")) {
+  button.addEventListener("click", () => showMatch(false));
+}
+if (location.hash === "#match-zone") showMatch(true);
+
+async function freezeFruit(piece) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext("2d");
+  context.font = '96px "Noto Color Emoji", sans-serif';
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(piece.emoji, 64, 64);
+  const raw = await new Promise(resolve => canvas.toBlob(resolve));
+  if (!raw) return;
+  piece.image = URL.createObjectURL(await createFrozenImage(raw));
+  delete piece.emoji;
+  render();
+}
+for (const piece of presets.filter(piece => piece.emoji)) {
+  freezeFruit(piece).catch(() => {});
+}
