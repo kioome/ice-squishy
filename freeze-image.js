@@ -197,10 +197,34 @@ export async function createFrozenImage(blob) {
   const [image, texture] = await Promise.all([loadBlob(blob), getTexture()]);
   const subject = canvas();
   const subjectContext = subject.getContext("2d");
-  const scale = Math.min(330 / image.naturalWidth, 330 / image.naturalHeight);
-  const width = image.naturalWidth * scale;
-  const height = image.naturalHeight * scale;
-  subjectContext.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+  // Fit the visible subject rather than the source canvas, so transparent
+  // margins in uploads do not make the finished squishy unexpectedly tiny.
+  const sampleScale = Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight));
+  const sample = document.createElement("canvas");
+  sample.width = Math.max(1, Math.round(image.naturalWidth * sampleScale));
+  sample.height = Math.max(1, Math.round(image.naturalHeight * sampleScale));
+  const sampleContext = sample.getContext("2d", { willReadFrequently: true });
+  sampleContext.drawImage(image, 0, 0, sample.width, sample.height);
+  const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+  let minX = sample.width, minY = sample.height, maxX = -1, maxY = -1;
+  for (let y = 0; y < sample.height; y++) {
+    for (let x = 0; x < sample.width; x++) {
+      if (pixels[(y * sample.width + x) * 4 + 3] <= 12) continue;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+  }
+  if (maxX < 0) throw new Error("图片没有可见的主体");
+  minX = Math.max(0, minX - 2); minY = Math.max(0, minY - 2);
+  maxX = Math.min(sample.width - 1, maxX + 2); maxY = Math.min(sample.height - 1, maxY + 2);
+  const sourceX = minX / sample.width * image.naturalWidth;
+  const sourceY = minY / sample.height * image.naturalHeight;
+  const sourceWidth = (maxX - minX + 1) / sample.width * image.naturalWidth;
+  const sourceHeight = (maxY - minY + 1) / sample.height * image.naturalHeight;
+  const scale = Math.min(360 / sourceWidth, 360 / sourceHeight);
+  const width = sourceWidth * scale;
+  const height = sourceHeight * scale;
+  subjectContext.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, (size - width) / 2, (size - height) / 2, width, height);
 
   const { mask, rim, frost, crystal } = makeIceMask(subject, texture);
   const ice = canvas();

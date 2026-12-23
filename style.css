@@ -223,6 +223,8 @@ img { max-width: 100%; }
 }
 .frozen-filling { position: absolute; left: 8%; top: 8%; width: 84%; height: 84%; object-fit: contain; display: block; filter: saturate(.95) brightness(1.03); }
 .arena.has-frozen-image .frozen-object { width: 88%; height: 88%; }
+.arena.has-frozen-image[data-material="tanghulu"] .frozen-object { width: 112%; height: 112%; }
+.arena.has-custom-frozen .frozen-object { width: 100%; height: 100%; }
 .arena.has-frozen-image .frozen-filling { inset: 0; width: 100%; height: 100%; filter: none; }
 .arena.has-frozen-image .ice-shell { display: none; }
 .filling-glints {

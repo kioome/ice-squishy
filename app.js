@@ -1,7 +1,7 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
-import { createFrozenImage } from "./freeze-image.js?v=10";
+import { createFrozenImage } from "./freeze-image.js?v=18";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -47,6 +47,13 @@ const materials = {
   cake: { name: "小蛋糕冰块", image: "./assets/cake.webp?v=17", frozenImage: "./assets/frozen-cake.webp?v=17" },
   tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15" },
 };
+
+function materialSize(item, material) {
+  if (!material.frozenImage) return material.image ? "78%" : "100%";
+  if (item === "tanghulu") return "112%";
+  if (item.startsWith("custom-")) return "100%";
+  return "88%";
+}
 
 let selection = "ice";
 let frozen = "ice";
@@ -244,10 +251,11 @@ function freeze(item, announce = true) {
   impactPoints = [];
   $("cracks").replaceChildren();
   const material = materials[item];
+  arena.dataset.material = item.startsWith("custom-") ? "custom" : item;
   const filling = $("frozen-filling");
   const crackMask = material.frozenImage || material.image || "./assets/ice.webp";
   $("cracks").style.setProperty("--crack-mask", 'url("' + crackMask + '")');
-  $("cracks").style.setProperty("--crack-size", material.frozenImage ? "88%" : material.image ? "78%" : "100%");
+  $("cracks").style.setProperty("--crack-size", materialSize(item, material));
   $("cracks").style.setProperty("--crack-offset", material.image ? "4%" : "0%");
   $("frozen-object").hidden = !material.image;
   arena.classList.toggle("has-frozen-object", Boolean(material.image));
@@ -397,7 +405,7 @@ function scatterIce() {
     shard.style.setProperty("--spin", ((Math.random() - .5) * 20).toFixed(1) + "deg");
     const image = materials[frozen].frozenImage || materials[frozen].image;
     if (image) {
-      const size = materials[frozen].frozenImage ? "88%" : "78%";
+      const size = materialSize(frozen, materials[frozen]);
       shard.style.background = 'url("' + image + '") 50% 58% / ' + size + ' ' + size + ' no-repeat';
       shard.style.maskImage = 'url("' + image + '")';
       shard.style.maskSize = size + " " + size;
@@ -663,7 +671,7 @@ async function refreshLibrary() {
       arena.classList.toggle("has-frozen-image", Boolean(current.frozenImage));
       arena.classList.toggle("has-custom-frozen", Boolean(current.frozenImage));
       $("cracks").style.setProperty("--crack-mask", 'url("' + frozenImage + '")');
-      $("cracks").style.setProperty("--crack-size", current.frozenImage ? "88%" : "78%");
+      $("cracks").style.setProperty("--crack-size", materialSize(frozen, current));
       $("frozen-object").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
       $("filling-glints").style.setProperty("--frozen-mask", 'url("' + frozenImage + '")');
     }
