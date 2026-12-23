@@ -185,7 +185,6 @@ let recoveryFrame;
 let recoveringPresses = [];
 let keyboardReleaseTimer;
 let currentPress = [];
-let initialPinchDistance = 0;
 let pressStartedAt = 0;
 let pressureIntensity = 1;
 
@@ -200,8 +199,8 @@ function drawDeformation(points) {
   $("bag-wrinkles").style.background = points.map(point => {
     const x = (point.x + .18) / 1.36 * 100;
     const y = (point.y + .18) / 1.36 * 100;
-    const alpha = Math.min(.55, .4 * point.intensity * point.strength);
-    return `radial-gradient(ellipse ${21 * touchScale}% ${12 * touchScale}% at ${x}% ${y}%, transparent 35%, rgba(255,255,255,${alpha}) 38%, transparent 43%, rgba(220,240,255,${alpha * .55}) 56%, transparent 60%)`;
+    const alpha = Math.min(.55, .22 * point.intensity * point.strength);
+    return `radial-gradient(ellipse ${15 * touchScale}% ${9 * touchScale}% at ${x}% ${y}%, transparent 35%, rgba(255,255,255,${alpha}) 38%, transparent 43%, rgba(220,240,255,${alpha * .55}) 56%, transparent 60%)`;
   }).join(",");
   const width = displacementCanvas.width;
   const map = displacementContext.createImageData(width, width);
@@ -213,37 +212,17 @@ function drawDeformation(points) {
         const { intensity } = point;
         const dx = x / width * 1.7 - .35 - point.x;
         const dy = y / width * 1.7 - .35 - point.y;
+        const radius = .17 * touchScale;
         const distance = dx * dx + dy * dy;
-        const influence = Math.exp(-distance / (.018 * touchScale * touchScale)) * intensity * point.strength;
-        // Sampling away from the fingertip pulls the surface into a local dimple.
-        red += dx * influence * 210;
-        green += dy * influence * 210;
-        // A soft downward press and a broader, outward cushion around it give
-        // the surface depth without drawing an opaque fingerprint over ice.
-        const radius = Math.sqrt(distance);
-        const ringWidth = .075 * touchScale;
-        const bulge = Math.exp(-(((radius - .19 * touchScale) / ringWidth) ** 2)) * intensity * point.strength;
-        red -= dx * bulge * 55;
-        green -= dy * bulge * 35;
-        green -= influence * 24 * touchScale;
-        // Move the nearby edge inward and let the surface around it bulge.
-        const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
-        const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
-        if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
-        else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
-        if (point.dragX || point.dragY) {
-          const nearX = x / width * 1.7 - .35 - (point.startX + point.dragX * .55);
-          const nearY = y / width * 1.7 - .35 - (point.startY + point.dragY * .55);
-          // The grabbed corner follows the finger, while the pull falls away
-          // quickly across the rest of the object.
-          const grip = Math.exp(-(nearX * nearX + nearY * nearY) / (.07 * touchScale * touchScale));
-          red -= point.dragX * 255 * .48 * touchScale * grip * intensity;
-          green -= point.dragY * 255 * .48 * touchScale * grip * intensity;
-        }
+        const falloff = Math.max(0, 1 - distance / (radius * radius));
+        const pressure = falloff ** 2 * intensity * point.strength;
+        // Keep the dimple and any small drag inside the fingertip area.
+        red += (dx * 115 - (point.dragX ?? 0) * 42) * pressure;
+        green += (dy * 115 - 5 * touchScale - (point.dragY ?? 0) * 42) * pressure;
       }
       const index = (y * width + x) * 4;
-      map.data[index] = red;
-      map.data[index + 1] = green;
+      map.data[index] = Math.max(120, Math.min(136, red));
+      map.data[index + 1] = Math.max(120, Math.min(136, green));
       map.data[index + 2] = 128;
       map.data[index + 3] = 255;
     }
@@ -262,21 +241,13 @@ function moveDeformation() {
     id,
     x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
     y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
-    startX: Math.max(0, Math.min(1, (point.startX - rect.left) / rect.width)),
-    startY: Math.max(0, Math.min(1, (point.startY - rect.top) / rect.height)),
     dragX: Math.max(-.46, Math.min(.46, (point.x - point.startX) / rect.width)),
     dragY: Math.max(-.46, Math.min(.46, (point.y - point.startY) / rect.height)),
     strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
       * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
   }));
   renderPresses();
-  if (touches.size === 2 && initialPinchDistance) {
-    const [first, second] = touches.values();
-    const distance = Math.hypot(first.x - second.x, first.y - second.y);
-    const compression = Math.max(0, Math.min(.3, (initialPinchDistance - distance) / rect.width * .7)) * (materials[frozen]?.touchScale ?? 1);
-    iceBody.style.setProperty("--stretch", String(1 - compression));
-    iceBody.style.setProperty("--squash", String(1 + compression * .5));
-  }
+
 }
 
 function renderPresses(now = performance.now()) {
@@ -322,10 +293,7 @@ function release(holdAtBottom = false) {
   clearInterval(holdTimer);
   clearTimeout(keyboardReleaseTimer);
   touches.clear();
-  initialPinchDistance = 0;
   target.classList.remove("is-pressed");
-  iceBody.style.removeProperty("--stretch");
-  iceBody.style.removeProperty("--squash");
   cancelAnimationFrame(deformationFrame);
   if (holdAtBottom === true) startRecovery(currentPress);
   else if (holdAtBottom !== "cancel") {
@@ -590,8 +558,6 @@ target.addEventListener("pointerdown", (event) => {
     }, 720);
     particles(event.clientX, event.clientY, bagged ? 3 : 6, 42);
   } else if (touches.size === 2) {
-    const [first, second] = touches.values();
-    initialPinchDistance = Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
     squeeze();
   }
 });
@@ -616,9 +582,6 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       const remaining = touches.values().next().value;
       remaining.startX = remaining.x;
       remaining.startY = remaining.y;
-      initialPinchDistance = 0;
-      iceBody.style.removeProperty("--stretch");
-      iceBody.style.removeProperty("--squash");
       squeeze();
     }
   });
