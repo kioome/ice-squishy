@@ -204,6 +204,19 @@ function drawDeformation(points) {
     const alpha = Math.min(.55, .4 * point.intensity * point.strength);
     return `radial-gradient(ellipse ${21 * touchScale}% ${12 * touchScale}% at ${x}% ${y}%, transparent 35%, rgba(255,255,255,${alpha}) 38%, transparent 43%, rgba(220,240,255,${alpha * .55}) 56%, transparent 60%)`;
   }).join(",");
+  const drags = points.map(point => {
+    const dx = point.dragX ?? 0;
+    const dy = point.dragY ?? 0;
+    const distance = Math.hypot(dx, dy);
+    const radius = .24 * touchScale + .72 * distance;
+    return {
+      centerX: point.startX + dx * .52,
+      centerY: point.startY + dy * .52,
+      spread: radius ** 2,
+      red: -dx * 255 * .72 * touchScale * point.intensity,
+      green: -dy * 255 * .72 * touchScale * point.intensity,
+    };
+  }).filter(drag => drag.red || drag.green);
   const width = displacementCanvas.width;
   const map = displacementContext.createImageData(width, width);
   for (let y = 0; y < width; y++) {
@@ -232,15 +245,13 @@ function drawDeformation(points) {
         const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
         if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
         else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
-        if (point.dragX || point.dragY) {
-          const nearX = x / width * 1.7 - .35 - (point.startX + point.dragX * .55);
-          const nearY = y / width * 1.7 - .35 - (point.startY + point.dragY * .55);
-          // The grabbed corner follows the finger, while the pull falls away
-          // quickly across the rest of the object.
-          const grip = Math.exp(-(nearX * nearX + nearY * nearY) / (.07 * touchScale * touchScale));
-          red -= point.dragX * 255 * .48 * touchScale * grip * intensity;
-          green -= point.dragY * 255 * .48 * touchScale * grip * intensity;
-        }
+      }
+      for (const drag of drags) {
+        const dx = x / width * 1.7 - .35 - drag.centerX;
+        const dy = y / width * 1.7 - .35 - drag.centerY;
+        const grip = Math.exp(-(dx * dx + dy * dy) / drag.spread);
+        red += drag.red * grip;
+        green += drag.green * grip;
       }
       const index = (y * width + x) * 2;
       displacementField[index] = red - 128;
@@ -282,17 +293,25 @@ function drawDeformation(points) {
 
 function moveDeformation() {
   const rect = target.getBoundingClientRect();
-  currentPress = [...touches].map(([id, point]) => ({
-    id,
-    x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
-    y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
-    startX: Math.max(0, Math.min(1, (point.startX - rect.left) / rect.width)),
-    startY: Math.max(0, Math.min(1, (point.startY - rect.top) / rect.height)),
-    dragX: Math.max(-.46, Math.min(.46, (point.x - point.startX) / rect.width)),
-    dragY: Math.max(-.46, Math.min(.46, (point.y - point.startY) / rect.height)),
-    strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
-      * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
-  }));
+  currentPress = [...touches].map(([id, point]) => {
+    const dx = (point.x - point.startX) / rect.width;
+    const dy = (point.y - point.startY) / rect.height;
+    const distance = Math.hypot(dx, dy);
+    const scale = .72 / Math.max(.72, distance);
+    // Ease fingertip pressure as the gesture turns into a pull.
+    const pressure = 1 - .65 * Math.min(1, distance / .26);
+    return {
+      id,
+      x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
+      startX: Math.max(0, Math.min(1, (point.startX - rect.left) / rect.width)),
+      startY: Math.max(0, Math.min(1, (point.startY - rect.top) / rect.height)),
+      dragX: dx * scale,
+      dragY: dy * scale,
+      strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
+        * pressure,
+    };
+  });
   renderPresses();
   if (touches.size === 2 && initialPinchDistance) {
     const [first, second] = touches.values();
