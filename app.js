@@ -208,6 +208,8 @@ function drawDeformation(points) {
     for (let x = 0; x < width; x++) {
       let red = 128;
       let green = 128;
+      let edgeRed = 0;
+      let edgeGreen = 0;
       for (const point of points) {
         const { intensity } = point;
         const dx = x / width * 1.7 - .35 - point.x;
@@ -219,10 +221,19 @@ function drawDeformation(points) {
         // Keep the dimple and any small drag inside the fingertip area.
         red += (dx * 115 - (point.dragX ?? 0) * 42) * pressure;
         green += (dy * 115 - 5 * touchScale - (point.dragY ?? 0) * 42) * pressure;
+        if (point.edgePull) {
+          const { x: pullX, y: pullY, anchorX, anchorY } = point.edgePull;
+          const edgeX = dx + point.x - anchorX - pullX * .75;
+          const edgeY = dy + point.y - anchorY - pullY * .75;
+          const edgeRadius = .14 + .11 * touchScale;
+          const edgePressure = Math.max(0, 1 - (edgeX ** 2 + edgeY ** 2) / edgeRadius ** 2) ** 2;
+          edgeRed -= pullX * 255 * edgePressure * intensity;
+          edgeGreen -= pullY * 255 * edgePressure * intensity;
+        }
       }
       const index = (y * width + x) * 4;
-      map.data[index] = Math.max(120, Math.min(136, red));
-      map.data[index + 1] = Math.max(120, Math.min(136, green));
+      map.data[index] = Math.max(92, Math.min(164, Math.max(120, Math.min(136, red)) + edgeRed));
+      map.data[index + 1] = Math.max(92, Math.min(164, Math.max(120, Math.min(136, green)) + edgeGreen));
       map.data[index + 2] = 128;
       map.data[index + 3] = 255;
     }
@@ -237,15 +248,26 @@ function drawDeformation(points) {
 
 function moveDeformation() {
   const rect = target.getBoundingClientRect();
-  currentPress = [...touches].map(([id, point]) => ({
-    id,
-    x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
-    y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
-    dragX: Math.max(-.46, Math.min(.46, (point.x - point.startX) / rect.width)),
-    dragY: Math.max(-.46, Math.min(.46, (point.y - point.startY) / rect.height)),
-    strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
-      * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
-  }));
+  currentPress = [...touches].map(([id, point]) => {
+    const anchorX = (point.startX - rect.left) / rect.width;
+    const anchorY = (point.startY - rect.top) / rect.height;
+    const dragX = (point.x - point.startX) / rect.width;
+    const dragY = (point.y - point.startY) / rect.height;
+    const distance = Math.hypot(dragX, dragY);
+    const grip = Math.min(1, .14 / Math.max(.14, distance));
+    const nearEdge = Math.max(Math.abs(anchorX - .5), Math.abs(anchorY - .5)) > .23;
+    return {
+      id,
+      x: Math.max(0, Math.min(1, anchorX + dragX)),
+      y: Math.max(0, Math.min(1, anchorY + dragY)),
+      dragX: dragX * grip,
+      dragY: dragY * grip,
+      edgePull: nearEdge && distance > .015
+        ? { x: dragX * grip, y: dragY * grip, anchorX, anchorY } : null,
+      strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
+        * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
+    };
+  });
   renderPresses();
 
 }
