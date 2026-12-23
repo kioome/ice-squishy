@@ -462,8 +462,6 @@ img { max-width: 100%; }
 .inline-error { margin-top: 7px; color: #9d3058; font-size: 11px; }
 .site-footer { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 23px 0 22px; font-size: 11px; color: #627698; font-weight: 700; }
 .site-footer [data-icon] { width: 15px; height: 15px; color: #6485b1; }
-.image-credits { margin: -12px 0 20px; color: #7182a0; font-size: 10px; line-height: 1.6; text-align: center; }
-.image-credits a { color: inherit; }
 
 .cutout-dialog {
   width: min(560px, calc(100% - 24px));
