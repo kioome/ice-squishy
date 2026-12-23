@@ -584,3 +584,26 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .arena[data-feel] .ice-body { transition-duration: .01ms; }
 }
+
+.match-link { display: inline-block; margin: 0 0 14px; color: #245fe0; font-weight: 800; font-size: 14px; }
+.match-card { margin-top: 20px; padding: clamp(14px, 4vw, 24px); scroll-margin-top: 20px; }
+.match-header, .match-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.match-header h2 { margin: 0; font-size: 21px; }
+.match-header p, .match-status { color: #526b8d; font-size: 13px; }
+.match-header .mode { flex-shrink: 0; }
+.match-status { max-width: 430px; margin: 10px auto; min-height: 24px; }
+.match-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; max-width: 430px; margin: auto; padding: 7px; border-radius: 14px; background: #e5f1fc; }
+.match-tile { aspect-ratio: 1; min-width: 0; display: grid; place-items: center; padding: 2px; border: 1px solid #c5ddf3; border-radius: 9px; background: #f7fbff; cursor: pointer; }
+.match-tile[aria-pressed="true"] { border-color: #2561eb; background: #dbeaff; box-shadow: inset 0 0 0 1px #2561eb; }
+.match-tile img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.match-tile.clearing img { opacity: 0; transform: scale(.5); transition: opacity .16s, transform .16s; }
+@media (prefers-reduced-motion: reduce) { .match-tile.clearing img { transition: none; } }
+.match-upload { display: flex; flex-wrap: wrap; gap: 8px; max-width: 430px; margin: 14px auto 0; }
+.match-upload label, .match-upload button { padding: 7px 10px; border: 1px solid #c5ddf3; border-radius: 8px; background: #f7fbff; color: #2450a0; font-size: 13px; cursor: pointer; }
+.match-tile [hidden] { display: none; }
+.match-tile span { font-size: clamp(19px, 5vw, 33px); line-height: 1; }
+.match-tile.clearing span { opacity: 0; transform: scale(.5); }
+.match-upload { align-items: center; }
+.match-upload label[for="match-piece"] { padding: 0; border: 0; background: none; cursor: default; }
+.match-upload select { min-width: 0; max-width: 100%; padding: 6px; border: 1px solid #c5ddf3; border-radius: 8px; background: #fff; color: #304667; }
+.match-upload:has(input:focus-visible) .match-file-label { outline: 2px solid #2561eb; outline-offset: 2px; }

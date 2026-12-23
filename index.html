@@ -11,8 +11,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=21">
+  <link rel="stylesheet" href="./style.css?v=31">
   <script type="module" src="./app.js?v=25"></script>
+  <script type="module" src="./match.js?v=31"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -45,6 +46,7 @@
       <h1>冰块捏捏<span class="title-spark" data-icon="sparkle" aria-hidden="true"></span></h1>
       <p>把喜欢的东西冻起来，捏一捏，敲一敲。</p>
     </div>
+    <a class="match-link" href="#match-zone">去玩冰块消消乐 ↓</a>
     <div class="workspace">
       <section class="play-card card" aria-label="冰块游玩区">
         <div class="play-toolbar">
@@ -136,6 +138,21 @@
         </section>
       </section>
     </div>
+    <section class="card match-card" id="match-zone" aria-labelledby="match-title">
+      <div class="match-header">
+        <div><h2 id="match-title">冰块消消乐</h2><p>点选相邻的两块冰交换，横竖连成三个就能消除。</p></div>
+        <button type="button" class="mode" id="match-reset">重新开始</button>
+      </div>
+      <div class="match-upload">
+        <label for="match-piece">替换棋子</label>
+        <select id="match-piece"></select>
+        <label class="match-file-label" for="match-files">上传图片</label>
+        <input id="match-files" class="sr-only" type="file" accept="image/*">
+        <button type="button" id="match-default" hidden>恢复默认素材</button>
+      </div>
+      <div class="match-status"><span>得分 <strong id="match-score">0</strong></span><span id="match-message" role="status"></span></div>
+      <div id="match-board" class="match-board" role="group" aria-label="冰块消消乐棋盘"></div>
+    </section>
     <footer class="site-footer"><span data-icon="headphones"></span>戴上耳机，听见冰块的小细节</footer>
     <p class="image-credits">小蛋糕原图：<a href="https://commons.wikimedia.org/wiki/File:Shortcake_slice.jpg" target="_blank" rel="noopener noreferrer">Shisma</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>，经 AI 提亮、抠图及冰层处理。糖葫芦图片：<a href="https://prtimes.jp/main/html/rd/p/000000021.000032100.html" target="_blank" rel="noopener noreferrer">Strawberry Fetish</a>。</p>
   </main>
