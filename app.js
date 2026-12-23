@@ -180,13 +180,16 @@ const displacementCanvas = document.createElement("canvas");
 displacementCanvas.width = displacementCanvas.height = 80;
 const displacementContext = displacementCanvas.getContext("2d");
 let deformationFrame;
+let recoveryFrame;
+let recoveringPresses = [];
+let keyboardReleaseTimer;
 let currentPress = [];
 let initialPinchDistance = 0;
 let pressStartedAt = 0;
 let pressureIntensity = 1;
 
-function drawDeformation(points, intensity) {
-  if (!points.length || intensity <= .002) {
+function drawDeformation(points) {
+  if (!points.length) {
     iceContent.style.filter = "";
     bagImage.style.filter = "";
     $("bag-wrinkles").style.background = "";
@@ -196,7 +199,7 @@ function drawDeformation(points, intensity) {
   $("bag-wrinkles").style.background = points.map(point => {
     const x = (point.x + .18) / 1.36 * 100;
     const y = (point.y + .18) / 1.36 * 100;
-    const alpha = Math.min(.55, .4 * intensity * point.strength);
+    const alpha = Math.min(.55, .4 * point.intensity * point.strength);
     return `radial-gradient(ellipse ${21 * touchScale}% ${12 * touchScale}% at ${x}% ${y}%, transparent 35%, rgba(255,255,255,${alpha}) 38%, transparent 43%, rgba(220,240,255,${alpha * .55}) 56%, transparent 60%)`;
   }).join(",");
   const width = displacementCanvas.width;
@@ -206,6 +209,7 @@ function drawDeformation(points, intensity) {
       let red = 128;
       let green = 128;
       for (const point of points) {
+        const { intensity } = point;
         const dx = x / width * 1.7 - .35 - point.x;
         const dy = y / width * 1.7 - .35 - point.y;
         const distance = dx * dx + dy * dy;
@@ -251,9 +255,10 @@ function drawDeformation(points, intensity) {
   if (bagged) bagImage.style.filter = "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)";
 }
 
-function moveDeformation(intensity = 1) {
+function moveDeformation() {
   const rect = target.getBoundingClientRect();
-  currentPress = [...touches.values()].map(point => ({
+  currentPress = [...touches].map(([id, point]) => ({
+    id,
     x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
     y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
     startX: Math.max(0, Math.min(1, (point.startX - rect.left) / rect.width)),
@@ -263,7 +268,7 @@ function moveDeformation(intensity = 1) {
     strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
       * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
   }));
-  drawDeformation(currentPress, intensity);
+  renderPresses();
   if (touches.size === 2 && initialPinchDistance) {
     const [first, second] = touches.values();
     const distance = Math.hypot(first.x - second.x, first.y - second.y);
@@ -273,41 +278,66 @@ function moveDeformation(intensity = 1) {
   }
 }
 
+function renderPresses(now = performance.now()) {
+  const points = currentPress.map(point => ({ ...point, intensity: pressureIntensity }));
+  recoveringPresses = recoveringPresses.filter(recovery => {
+    if (recovery.playBagRelease && now >= recovery.start) {
+      recovery.playBagRelease = false;
+      sound("bag-slow-release");
+    }
+    const progress = recovery.duration
+      ? Math.max(0, Math.min(1, (now - recovery.start) / recovery.duration)) : 1;
+    const intensity = recovery.pressure * (1 - progress) ** recovery.exponent;
+    if (intensity <= .002) return false;
+    for (const point of recovery.points) points.push({ ...point, intensity });
+    return true;
+  });
+  drawDeformation(points);
+  if (recoveringPresses.length && !recoveryFrame) {
+    recoveryFrame = requestAnimationFrame(time => {
+      recoveryFrame = undefined;
+      renderPresses(time);
+    });
+  }
+}
+
+function startRecovery(points) {
+  if (!points.length) return;
+  const now = performance.now();
+  const slow = feel === "slow";
+  const hold = slow && !reduceMotion.matches
+    ? Math.max(0, 1000 - Math.max(0, now - pressStartedAt - 320)) : 0;
+  recoveringPresses.push({
+    points,
+    start: now + hold,
+    duration: reduceMotion.matches ? 0 : { soft: 550, slow: 2600, springy: 340 }[feel],
+    pressure: pressureIntensity,
+    exponent: slow ? 1.2 : 2,
+    playBagRelease: slow && bagged && !muted,
+  });
+}
+
 function release(holdAtBottom = false) {
   clearInterval(holdTimer);
+  clearTimeout(keyboardReleaseTimer);
   touches.clear();
   initialPinchDistance = 0;
   target.classList.remove("is-pressed");
   iceBody.style.removeProperty("--stretch");
   iceBody.style.removeProperty("--squash");
   cancelAnimationFrame(deformationFrame);
-  if (!currentPress.length) return;
-  const points = currentPress;
-  currentPress = [];
-  const duration = reduceMotion.matches ? 0 : { soft: 550, slow: 2600, springy: 340 }[feel];
-  const releasePressure = pressureIntensity;
-  const now = performance.now();
-  const hold = !reduceMotion.matches && holdAtBottom === true && feel === "slow"
-    ? Math.max(0, 1000 - Math.max(0, now - pressStartedAt - 320)) : 0;
-  const start = now + hold;
-  let playBagRelease = holdAtBottom === true && feel === "slow" && bagged && !muted;
-  function recover(now) {
-    if (playBagRelease && now >= start) {
-      playBagRelease = false;
-      sound("bag-slow-release");
-    }
-    const progress = duration ? Math.max(0, Math.min(1, (now - start) / duration)) : 1;
-    drawDeformation(points, releasePressure * (1 - progress) ** (feel === "slow" ? 1.2 : 2));
-    if (progress < 1) deformationFrame = requestAnimationFrame(recover);
+  if (holdAtBottom === true) startRecovery(currentPress);
+  else if (holdAtBottom !== "cancel") {
+    recoveringPresses = [];
+    cancelAnimationFrame(recoveryFrame);
+    recoveryFrame = undefined;
   }
-  deformationFrame = requestAnimationFrame(recover);
+  currentPress = [];
+  renderPresses();
 }
 
 function freeze(item, announce = true) {
   release();
-  cancelAnimationFrame(deformationFrame);
-  currentPress = [];
-  drawDeformation([], 0);
   clearTimeout(refreezeTimer);
   $("refreeze").disabled = false;
   frozen = item;
@@ -451,7 +481,7 @@ function clipCell(polygon, point, other) {
 
 function scatterIce() {
   if (reduceMotion.matches) return;
-  const points = impactPoints.map(point => ({
+  const points = impactPoints.map((point) => ({
     x: Math.max(0, Math.min(1, point.x + (Math.random() - .5) * .16)),
     y: Math.max(0, Math.min(1, point.y + (Math.random() - .5) * .16)),
   }));
@@ -531,7 +561,7 @@ function squeeze() {
   cancelAnimationFrame(deformationFrame);
   const progress = reduceMotion.matches ? 1 : Math.min(1, (performance.now() - pressStartedAt) / 320);
   pressureIntensity = .28 + .72 * (1 - (1 - progress) ** 2);
-  moveDeformation(pressureIntensity);
+  moveDeformation();
   if (progress < 1 && touches.size) deformationFrame = requestAnimationFrame(squeeze);
 }
 
@@ -542,6 +572,7 @@ target.addEventListener("pointerdown", (event) => {
     return;
   }
   arena.classList.remove("is-freezing");
+  if (!touches.size && currentPress.length) release(true);
   target.setPointerCapture(event.pointerId);
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
   if (touches.size === 1) {
@@ -577,8 +608,9 @@ target.addEventListener("contextmenu", event => event.preventDefault());
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   target.addEventListener(type, (event) => {
     if (!touches.delete(event.pointerId)) return;
-    if (!touches.size) release(type === "pointerup");
+    if (!touches.size) release(type === "pointerup" ? true : "cancel");
     else if (touches.size === 1) {
+      if (type === "pointerup") startRecovery(currentPress.filter(point => point.id === event.pointerId));
       const remaining = touches.values().next().value;
       remaining.startX = remaining.x;
       remaining.startY = remaining.y;
@@ -597,13 +629,15 @@ target.addEventListener("click", (event) => {
   const y = rect.top + rect.height / 2;
   if (mode === "hammer") strike(x, y, true);
   else {
+    if (touches.size) return;
+    if (currentPress.length) release(true);
     target.classList.add("is-pressed");
     pressStartedAt = performance.now() - 320;
     pressureIntensity = 1;
     currentPress = [{ x: .5, y: .5, strength: { soft: 1, slow: 1.15, springy: .78 }[feel] }];
-    drawDeformation(currentPress, 1);
+    renderPresses();
     sound(!bagged ? "squeeze" : feel === "slow" ? "bag-slow-press" : "bag");
-    window.setTimeout(() => { if (!touches.size) release(true); }, 160);
+    keyboardReleaseTimer = window.setTimeout(() => release(true), 160);
   }
 });
 
