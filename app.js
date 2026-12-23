@@ -1,7 +1,7 @@
 import { playSound } from "./audio.js";
 import { connectCutout } from "./editor.js";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
-import { createFrozenImage } from "./freeze-image.js?v=11";
+import { createFrozenImage } from "./freeze-image.js?v=10";
 
 const icons = {
   snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4m13-9-4-1 1-4"/>',
@@ -150,13 +150,24 @@ function drawDeformation(points, intensity) {
         const distance = dx * dx + dy * dy;
         const influence = Math.exp(-distance / .018) * intensity * point.strength;
         // Sampling away from the fingertip pulls the surface into a local dimple.
-        red += dx * influence * 500;
-        green += dy * influence * 500;
+        red += dx * influence * 210;
+        green += dy * influence * 210;
         // Move the nearby edge inward and let the surface around it bulge.
         const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
         const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
-        if (horizontal) red += Math.sign(point.x - .5) * influence * 75 * edgePressure;
-        else green += Math.sign(point.y - .5) * influence * 75 * edgePressure;
+        if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
+        else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
+        if (point.dragX || point.dragY) {
+          const midX = point.startX + point.dragX / 2;
+          const midY = point.startY + point.dragY / 2;
+          const fromMidX = x / width * 1.7 - .35 - midX;
+          const fromMidY = y / width * 1.7 - .35 - midY;
+          const dragLength = Math.hypot(point.dragX, point.dragY);
+          const spread = .028 + dragLength * .3;
+          const grip = Math.exp(-(fromMidX * fromMidX + fromMidY * fromMidY) / spread);
+          red -= point.dragX * 255 * grip * intensity;
+          green -= point.dragY * 255 * grip * intensity;
+        }
       }
       const index = (y * width + x) * 4;
       map.data[index] = red;
@@ -175,6 +186,10 @@ function moveDeformation() {
   currentPress = [...touches.values()].map(point => ({
     x: Math.max(0, Math.min(1, (point.x - rect.left) / rect.width)),
     y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
+    startX: Math.max(0, Math.min(1, (point.startX - rect.left) / rect.width)),
+    startY: Math.max(0, Math.min(1, (point.startY - rect.top) / rect.height)),
+    dragX: Math.max(-.46, Math.min(.46, (point.x - point.startX) / rect.width)),
+    dragY: Math.max(-.46, Math.min(.46, (point.y - point.startY) / rect.height)),
     strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
       * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
   }));
@@ -471,6 +486,8 @@ target.addEventListener("pointermove", (event) => {
   squeeze();
   if (Math.hypot(point.x - point.startX, point.y - point.startY) > 7) squeezeSound();
 });
+
+target.addEventListener("contextmenu", event => event.preventDefault());
 
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   target.addEventListener(type, (event) => {
