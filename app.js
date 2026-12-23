@@ -1,4 +1,4 @@
-import { playSound, stopSounds } from "./audio.js?v=21";
+import { playSound, stopSounds } from "./audio.js?v=22";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
 import { createFrozenImage } from "./freeze-image.js?v=21";
@@ -290,7 +290,12 @@ function release(holdAtBottom = false) {
   const hold = !reduceMotion.matches && holdAtBottom === true && feel === "slow"
     ? Math.max(0, 1000 - Math.max(0, now - pressStartedAt - 320)) : 0;
   const start = now + hold;
+  let playBagRelease = holdAtBottom === true && feel === "slow" && bagged && !muted;
   function recover(now) {
+    if (playBagRelease && now >= start) {
+      playBagRelease = false;
+      sound("bag-slow-release");
+    }
     const progress = duration ? Math.max(0, Math.min(1, (now - start) / duration)) : 1;
     drawDeformation(points, releasePressure * (1 - progress) ** (feel === "slow" ? 1.2 : 2));
     if (progress < 1) deformationFrame = requestAnimationFrame(recover);
@@ -518,7 +523,7 @@ function squeezeSound() {
   const now = performance.now();
   if (now - lastSqueeze < 650) return;
   lastSqueeze = now;
-  sound(bagged ? "bag" : "squeeze");
+  sound(!bagged ? "squeeze" : feel === "slow" ? "bag-slow-press" : "bag");
 }
 
 function squeeze() {
@@ -544,7 +549,7 @@ target.addEventListener("pointerdown", (event) => {
     squeeze();
     lastSqueeze = -Infinity;
     squeezeSound();
-    holdTimer = window.setInterval(() => {
+    if (!bagged || feel !== "slow") holdTimer = window.setInterval(() => {
       const primary = touches.values().next().value;
       if (!primary) return;
       squeezeSound();
@@ -571,7 +576,7 @@ target.addEventListener("contextmenu", event => event.preventDefault());
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   target.addEventListener(type, (event) => {
     if (!touches.delete(event.pointerId)) return;
-    if (!touches.size) release(true);
+    if (!touches.size) release(type === "pointerup");
     else if (touches.size === 1) {
       const remaining = touches.values().next().value;
       remaining.startX = remaining.x;
@@ -596,7 +601,7 @@ target.addEventListener("click", (event) => {
     pressureIntensity = 1;
     currentPress = [{ x: .5, y: .5, strength: { soft: 1, slow: 1.15, springy: .78 }[feel] }];
     drawDeformation(currentPress, 1);
-    sound(bagged ? "bag" : "squeeze");
+    sound(!bagged ? "squeeze" : feel === "slow" ? "bag-slow-press" : "bag");
     window.setTimeout(() => { if (!touches.size) release(true); }, 160);
   }
 });
