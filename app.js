@@ -1,5 +1,5 @@
 import { playSound } from "./audio.js";
-import { connectCutout } from "./editor.js";
+import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
 import { createFrozenImage } from "./freeze-image.js?v=10";
 
@@ -42,7 +42,7 @@ const materials = {
   strawberry: { name: "草莓冰块", image: "./assets/strawberry.webp", frozenImage: "./assets/strawberry-frost-v2.webp" },
   grape: { name: "青提冰块", image: "./assets/grape.webp", frozenImage: "./assets/frozen-grape.webp" },
   apple: { name: "苹果冰块", image: "./assets/red-apple.webp", frozenImage: "./assets/frozen-apple.webp" },
-  cake: { name: "小蛋糕冰块", image: "./assets/cake.webp", frozenImage: "./assets/frozen-cake.webp" },
+  cake: { name: "小蛋糕冰块", image: "./assets/cake.webp?v=14", frozenImage: "./assets/frozen-cake.webp?v=14" },
   tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp", frozenImage: "./assets/frozen-tanghulu.webp" },
 };
 

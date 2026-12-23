@@ -1,3 +1,5 @@
+import { enhanceSubject } from "./image-enhance.js?v=14";
+
 const $ = (id) => document.getElementById(id);
 const makeCanvas = (width, height) => Object.assign(document.createElement("canvas"), { width, height });
 const modelSize = 320;
@@ -303,6 +305,7 @@ export function connectCutout(onCommit) {
     }
     const output = makeCanvas(xMax - xMin + 1, yMax - yMin + 1);
     output.getContext("2d").drawImage(canvas, -xMin, -yMin);
+    enhanceSubject(output);
     const button = $("use-cutout");
     const token = autoRevision;
     button.disabled = true;
