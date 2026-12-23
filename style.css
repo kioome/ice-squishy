@@ -601,8 +601,6 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .match-tile.clearing img { transition: none; } }
 .match-upload { display: flex; flex-wrap: wrap; gap: 8px; max-width: 430px; margin: 14px auto 0; }
 .match-upload label, .match-upload button { padding: 7px 10px; border: 1px solid #c5ddf3; border-radius: 8px; background: #f7fbff; color: #2450a0; font-size: 13px; cursor: pointer; }
-.match-tile span { font-size: clamp(19px, 5vw, 33px); line-height: 1; }
-.match-tile.clearing span { opacity: 0; transform: scale(.5); }
 .match-upload { align-items: center; }
 .match-upload label[for="match-piece"] { padding: 0; border: 0; background: none; cursor: default; }
 .match-upload select { min-width: 0; max-width: 100%; padding: 6px; border: 1px solid #c5ddf3; border-radius: 8px; background: #fff; color: #304667; }
@@ -617,7 +615,5 @@ img { max-width: 100%; }
 .match-reset { padding: 7px 10px; flex-shrink: 0; }
 .match-tile { touch-action: none; }
 .match-tile { position: relative; }
-.match-tile span { position: absolute; inset: 0; display: grid; place-items: center; }
-.match-tile span[hidden] { display: none; }
 
 .match-board { overflow: hidden; }

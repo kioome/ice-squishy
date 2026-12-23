@@ -1,13 +1,11 @@
-import { createFrozenImage } from "./freeze-image.js?v=21";
-
 const size = 6;
 const presets = [
   { name: "草莓", image: "./assets/strawberry-frost-v2.webp" },
   { name: "青提", image: "./assets/frozen-grape.webp" },
   { name: "苹果", image: "./assets/frozen-apple.webp" },
-  { name: "蓝莓", emoji: "🫐" },
-  { name: "柠檬", emoji: "🍋" },
-  { name: "樱桃", emoji: "🍒" },
+  { name: "蓝莓", image: "./assets/match-blueberry.webp" },
+  { name: "柠檬", image: "./assets/match-lemon.webp" },
+  { name: "樱桃", image: "./assets/match-cherry.webp" },
 ];
 let pieces = [...presets];
 let uploadVersion = 0;
@@ -104,9 +102,7 @@ const tiles = Array.from({ length: size ** 2 }, (_, index) => {
   const image = document.createElement("img");
   image.alt = "";
   image.draggable = false;
-  const glyph = document.createElement("span");
-  glyph.setAttribute("aria-hidden", "true");
-  button.append(image, glyph);
+  button.append(image);
   button.addEventListener("pointerdown", event => {
     if (event.button !== 0 || busy || gesture) return;
     skipClick = false;
@@ -139,16 +135,11 @@ const tiles = Array.from({ length: size ** 2 }, (_, index) => {
 
 function render() {
   tiles.forEach((tile, index) => {
-    const { name, image, emoji } = pieces[grid[index]];
+    const { name, image } = pieces[grid[index]];
     tile.classList.remove("clearing");
     tile.setAttribute("aria-pressed", String(index === selected));
     tile.setAttribute("aria-label", name + "，第" + (Math.floor(index / size) + 1) + "行第" + (index % size + 1) + "列");
-    const [picture, glyph] = tile.children;
-    picture.hidden = !image && !emoji;
-    glyph.hidden = !emoji;
-    if (image || emoji) picture.src = image ?? "./assets/ice.webp";
-    else picture.removeAttribute("src");
-    glyph.textContent = emoji ?? "";
+    tile.firstElementChild.src = image;
   });
   scoreLabel.textContent = score;
 }
@@ -305,21 +296,3 @@ for (const button of document.querySelectorAll(".mode-switch [data-mode]")) {
   button.addEventListener("click", () => showMatch(false));
 }
 if (location.hash === "#match-zone") showMatch(true);
-
-async function freezeFruit(piece) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 128;
-  const context = canvas.getContext("2d");
-  context.font = '96px "Noto Color Emoji", sans-serif';
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(piece.emoji, 64, 64);
-  const raw = await new Promise(resolve => canvas.toBlob(resolve));
-  if (!raw) return;
-  piece.image = URL.createObjectURL(await createFrozenImage(raw));
-  delete piece.emoji;
-  render();
-}
-for (const piece of presets.filter(piece => piece.emoji)) {
-  freezeFruit(piece).catch(() => {});
-}
