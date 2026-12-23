@@ -44,7 +44,7 @@ const materials = {
   strawberry: { name: "草莓冰块", image: "./assets/strawberry.webp", frozenImage: "./assets/strawberry-frost-v2.webp" },
   grape: { name: "青提冰块", image: "./assets/grape.webp", frozenImage: "./assets/frozen-grape.webp" },
   apple: { name: "苹果冰块", image: "./assets/red-apple.webp", frozenImage: "./assets/frozen-apple.webp" },
-  cake: { name: "小蛋糕冰块", image: "./assets/cake.webp?v=14", frozenImage: "./assets/frozen-cake.webp?v=14" },
+  cake: { name: "小蛋糕冰块", image: "./assets/cake.webp?v=17", frozenImage: "./assets/frozen-cake.webp?v=17" },
   tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15" },
 };
 
