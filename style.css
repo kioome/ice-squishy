@@ -103,12 +103,14 @@ img { max-width: 100%; }
 .arena {
   --ice-width: min(44%, 329px);
   height: 416px;
+  touch-action: pan-y;
+}
+.arena, .match-card {
   border-radius: 18px;
   border: 1px solid #dceafb;
   overflow: hidden;
   position: relative;
   isolation: isolate;
-  touch-action: pan-y;
   background: linear-gradient(155deg, #e7f2ff, #e4f1ff 52%, #e8f4ff);
 }
 .stage-light, .stage-grid { position: absolute; inset: 0; pointer-events: none; }
@@ -585,12 +587,13 @@ img { max-width: 100%; }
   .arena[data-feel] .ice-body { transition-duration: .01ms; }
 }
 
-.match-card { margin-top: 20px; padding: clamp(14px, 4vw, 24px); scroll-margin-top: 20px; }
+.match-card { padding: clamp(14px, 4vw, 24px); scroll-margin-top: 20px; }
+.match-card > :is(.stage-light, .stage-grid) { z-index: -1; }
 .match-header, .match-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .match-header h2 { margin: 0; font-size: 21px; }
 .match-header p, .match-status { color: #526b8d; font-size: 13px; }
 .match-status { max-width: 430px; margin: 10px auto; min-height: 24px; }
-.match-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; max-width: 430px; margin: auto; padding: 7px; border-radius: 14px; background: #e5f1fc; }
+.match-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; max-width: 430px; margin: auto; padding: 7px; border-radius: 14px; background: #e5f1fc80; }
 .match-tile { aspect-ratio: 1; min-width: 0; display: grid; place-items: center; padding: 2px; border: 1px solid #c5ddf3; border-radius: 9px; background: #f7fbff; cursor: pointer; }
 .match-tile[aria-pressed="true"] { border-color: #2561eb; background: #dbeaff; box-shadow: inset 0 0 0 1px #2561eb; }
 .match-tile img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
@@ -612,7 +615,6 @@ img { max-width: 100%; }
 .match-mode, .match-reset { border-radius: 10px; font-size: 13px; font-weight: 800; color: #546d93; background: #edf3fd; }
 .match-mode[aria-pressed="true"] { color: #fff; background: #2563ed; }
 .match-reset { padding: 7px 10px; flex-shrink: 0; }
-.match-card { margin-top: 0; }
 .match-tile { touch-action: none; }
 .match-tile { position: relative; }
 .match-tile span { position: absolute; inset: 0; display: grid; place-items: center; }
