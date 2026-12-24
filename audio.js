@@ -1,6 +1,6 @@
 let context;
 let noise;
-const sampleFiles = { hammer: "ice-tap", bag: "bag", "bag-slow-press": "bag-slow-press", "bag-slow-release": "bag-slow-release", squeeze: "squeeze" };
+const sampleFiles = { hammer: "ice-tap-real", crack: "ice-crack-real", shatter: "ice-shatter-real", bag: "bag", "bag-slow-press": "bag-slow-press", "bag-slow-release": "bag-slow-release", squeeze: "squeeze" };
 const sampleData = new Map();
 const decodedSamples = new Map();
 const playingSamples = new Set();

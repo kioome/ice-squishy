@@ -1,4 +1,4 @@
-import { playSound, stopSounds } from "./audio.js?v=23";
+import { playSound, stopSounds } from "./audio.js?v=38";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
 import { createFrozenImage } from "./freeze-image.js?v=21";
