@@ -266,8 +266,8 @@ function moveDeformation() {
     y: Math.max(0, Math.min(1, (point.y - rect.top) / rect.height)),
     startX: Math.max(0, Math.min(1, (point.startX - rect.left) / rect.width)),
     startY: Math.max(0, Math.min(1, (point.startY - rect.top) / rect.height)),
-    dragX: Math.max(-.46, Math.min(.46, (point.x - point.startX) / rect.width)),
-    dragY: Math.max(-.46, Math.min(.46, (point.y - point.startY) / rect.height)),
+    dragX: Math.max(bagged ? -.23 : -.46, Math.min(bagged ? .23 : .46, (point.x - point.startX) / rect.width)),
+    dragY: Math.max(bagged ? -.23 : -.46, Math.min(bagged ? .23 : .46, (point.y - point.startY) / rect.height)),
     strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
       * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
   }));
