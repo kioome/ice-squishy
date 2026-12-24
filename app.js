@@ -180,7 +180,7 @@ function showMaterial(item) {
 }
 
 const displacementCanvas = document.createElement("canvas");
-displacementCanvas.width = displacementCanvas.height = 80;
+displacementCanvas.width = displacementCanvas.height = 64;
 const displacementContext = displacementCanvas.getContext("2d");
 let deformationFrame;
 let recoveryFrame;
@@ -563,6 +563,7 @@ function squeezeSound() {
 
 function squeeze() {
   cancelAnimationFrame(deformationFrame);
+  deformationFrame = undefined;
   const progress = reduceMotion.matches ? 1 : Math.min(1, (performance.now() - pressStartedAt) / 320);
   pressureIntensity = .28 + .72 * (1 - (1 - progress) ** 2);
   moveDeformation();
@@ -603,7 +604,7 @@ target.addEventListener("pointermove", (event) => {
   if (!point) return;
   point.x = event.clientX;
   point.y = event.clientY;
-  squeeze();
+  if (!deformationFrame) deformationFrame = requestAnimationFrame(squeeze);
   if (Math.hypot(point.x - point.startX, point.y - point.startY) > 7) squeezeSound();
 });
 
