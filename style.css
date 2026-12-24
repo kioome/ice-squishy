@@ -625,3 +625,5 @@ img { max-width: 100%; }
 .match-goal { padding: 8px 10px; border-radius: 9px; background: #e4f2ff; flex-wrap: wrap; }
 .match-goal > strong { color: #2450a0; }
 .match-hint:disabled { opacity: .5; cursor: default; }
+
+.material-milk-frog, .material-plush-frog { background: #fffcee; border-color: #f2e9ba; }

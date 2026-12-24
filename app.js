@@ -46,6 +46,8 @@ const materials = {
   apple: { name: "苹果冰块", image: "./assets/red-apple.webp", frozenImage: "./assets/frozen-apple.webp" },
   cake: { name: "小蛋糕冰块", image: "./assets/cake.webp?v=17", frozenImage: "./assets/frozen-cake.webp?v=17" },
   tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15", touchScale: .58 },
+  "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
+  "plush-frog": { name: "毛绒奶蛙冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
 };
 
 function materialSize(item, material) {
