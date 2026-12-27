@@ -627,3 +627,5 @@ img { max-width: 100%; }
 .match-hint:disabled { opacity: .5; cursor: default; }
 
 .material-milk-frog, .material-plush-frog { background: #fffcee; border-color: #f2e9ba; }
+
+.material-flower-gel { background: #f5f8fb; border-color: #dfebf2; }

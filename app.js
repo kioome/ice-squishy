@@ -48,6 +48,7 @@ const materials = {
   tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15", touchScale: .58 },
   "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
   "plush-frog": { name: "奶蛋冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
+  "flower-gel": { name: "花片捏捏", image: "./assets/flower-gel.webp", frozenImage: "./assets/flower-gel.webp" },
 };
 
 function materialSize(item, material) {
