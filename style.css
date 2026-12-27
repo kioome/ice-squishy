@@ -641,3 +641,9 @@ img { max-width: 100%; }
 .crisp-ball:nth-child(3) { left: 50%; top: 64%; }
 .crisp-ball.is-popped { animation: crisp-pop .33s ease-out both; }
 @keyframes crisp-pop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 34% { transform: translate(-50%, -50%) scale(1.2, .72); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(.12); opacity: 0; } }
+
+.crisp-preview { width: 70px; height: 70px; position: relative; display: block; }
+.crisp-preview i { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 30% 26%, #fff 0 20%, #edf7fa 68%, #bfd1d8 100%); box-shadow: 0 1px 3px #6b97ac88; transform: translate(-50%, -50%); pointer-events: none; }
+.crisp-preview i:nth-of-type(1) { left: 35%; top: 39%; }
+.crisp-preview i:nth-of-type(2) { left: 65%; top: 39%; }
+.crisp-preview i:nth-of-type(3) { left: 50%; top: 64%; }

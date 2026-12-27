@@ -49,7 +49,7 @@ const materials = {
   "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
   "plush-frog": { name: "奶蛋冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
   "flower-gel": { name: "花片捏捏", image: "./assets/flower-gel-clear.webp", frozenImage: "./assets/flower-gel-clear.webp" },
-  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-gel-preview.webp", frozenImage: "./assets/crisp-gel.webp" },
+  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-gel-round.png", frozenImage: "./assets/crisp-gel-round.png" },
 };
 
 function materialSize(item, material) {
