@@ -630,4 +630,4 @@ img { max-width: 100%; }
 
 .material-flower-gel { background: #f5f8fb; border-color: #dfebf2; }
 
-.material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.16) contrast(1.04) saturate(1.1); }
+.material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.08) saturate(1.08); }
