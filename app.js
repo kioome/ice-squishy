@@ -202,16 +202,16 @@ function popCrispBall(x, y) {
   crispBallPositions.forEach(([bx, by], index) => {
     const ball = crispBalls[index];
     const gap = Math.hypot(x - bx, y - by);
-    if (!ball.classList.contains("is-popped") && gap < distance) {
+    if (!ball.classList.contains("is-cracked") && gap < distance) {
       closest = index;
       distance = gap;
     }
   });
   if (closest < 0) return;
-  crispBalls[closest].classList.add("is-popped");
+  crispBalls[closest].classList.add("is-cracked");
   sound("crisp-pop");
-  const remaining = crispBalls.filter(ball => !ball.classList.contains("is-popped")).length;
-  $("play-announcement").textContent = remaining ? `捏爆一颗，还剩 ${remaining} 颗` : "三颗白球都捏爆啦，重新冻一块可以再玩";
+  const remaining = crispBalls.filter(ball => !ball.classList.contains("is-cracked")).length;
+  $("play-announcement").textContent = remaining ? `裂开一颗，还剩 ${remaining} 颗` : "三颗白球都裂开啦，重新冻一块可以再玩";
 }
 
 function popCrispBallAt(clientX, clientY) {
@@ -372,7 +372,7 @@ function freeze(item, announce = true) {
   clearTimeout(refreezeTimer);
   $("refreeze").disabled = false;
   frozen = item;
-  crispBalls.forEach(ball => ball.classList.remove("is-popped"));
+  crispBalls.forEach(ball => ball.classList.remove("is-cracked"));
   hits = 0;
   hitsToShatter = Math.random() < .5 ? 14 : 15;
   damage = 0;
