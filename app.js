@@ -281,8 +281,9 @@ function drawDeformation(points) {
   displacementContext.putImageData(map, 0, 0);
   const mapURL = displacementCanvas.toDataURL();
   $("squish-map").setAttribute("href", mapURL);
+  $("squish-map-crisp").setAttribute("href", mapURL);
   $("bag-squish-map").setAttribute("href", mapURL);
-  iceContent.style.filter = frozen === "crisp-gel" ? "" : "url(#squish-filter)";
+  iceContent.style.filter = frozen === "crisp-gel" ? "url(#squish-filter-crisp)" : "url(#squish-filter)";
   if (bagged) bagImage.style.filter = "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)";
 }
 
