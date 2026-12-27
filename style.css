@@ -631,3 +631,13 @@ img { max-width: 100%; }
 .material-flower-gel { background: #f5f8fb; border-color: #dfebf2; }
 
 .material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.08) saturate(1.08); }
+
+.material-crisp-gel { background: #f2faff; border-color: #dceefa; }
+.crisp-core { display: none; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 51%, #effcff31 0 31%, #d9f4ff1c 56%, transparent 69%); }
+.arena[data-material="crisp-gel"]:not(.is-shattered) .crisp-core { display: block; }
+.crisp-ball { position: absolute; width: 19%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 32% 26%, #fff 0 12%, #f8ffff 30%, #e1eff5 72%, #a5bdcb 100%); box-shadow: inset -4px -5px 8px #a6c1cf77, inset 2px 2px 5px #fff, 0 5px 9px #5187a86b; border: 1px solid #f7ffff; }
+.crisp-ball:nth-child(1) { left: 35%; top: 39%; }
+.crisp-ball:nth-child(2) { left: 65%; top: 39%; }
+.crisp-ball:nth-child(3) { left: 50%; top: 64%; }
+.crisp-ball.is-popped { animation: crisp-pop .33s ease-out both; }
+@keyframes crisp-pop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 34% { transform: translate(-50%, -50%) scale(1.2, .72); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(.12); opacity: 0; } }

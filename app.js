@@ -1,4 +1,4 @@
-import { playSound, stopSounds } from "./audio.js?v=38";
+import { playSound, stopSounds } from "./audio.js?v=48";
 import { connectCutout } from "./editor.js?v=14";
 import { libraryLimit, listItems, saveItem, deleteItem } from "./library.js?v=7";
 import { createFrozenImage } from "./freeze-image.js?v=21";
@@ -49,6 +49,7 @@ const materials = {
   "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
   "plush-frog": { name: "奶蛋冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
   "flower-gel": { name: "花片捏捏", image: "./assets/flower-gel-clear.webp", frozenImage: "./assets/flower-gel-clear.webp" },
+  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-gel-preview.webp", frozenImage: "./assets/crisp-gel.webp" },
 };
 
 function materialSize(item, material) {
@@ -191,6 +192,32 @@ let currentPress = [];
 let initialPinchDistance = 0;
 let pressStartedAt = 0;
 let pressureIntensity = 1;
+const crispBalls = [...document.querySelectorAll(".crisp-ball")];
+const crispBallPositions = [[.35, .39], [.65, .39], [.50, .64]];
+
+function popCrispBall(x, y) {
+  if (frozen !== "crisp-gel" || mode !== "squeeze") return;
+  let closest = -1;
+  let distance = .20;
+  crispBallPositions.forEach(([bx, by], index) => {
+    const ball = crispBalls[index];
+    const gap = Math.hypot(x - bx, y - by);
+    if (!ball.classList.contains("is-popped") && gap < distance) {
+      closest = index;
+      distance = gap;
+    }
+  });
+  if (closest < 0) return;
+  crispBalls[closest].classList.add("is-popped");
+  sound("crisp-pop");
+  const remaining = crispBalls.filter(ball => !ball.classList.contains("is-popped")).length;
+  $("play-announcement").textContent = remaining ? `捏爆一颗，还剩 ${remaining} 颗` : "三颗白球都捏爆啦，重新冻一块可以再玩";
+}
+
+function popCrispBallAt(clientX, clientY) {
+  const rect = target.getBoundingClientRect();
+  popCrispBall((clientX - rect.left) / rect.width, (clientY - rect.top) / rect.height);
+}
 
 function drawDeformation(points) {
   if (!points.length) {
@@ -345,6 +372,7 @@ function freeze(item, announce = true) {
   clearTimeout(refreezeTimer);
   $("refreeze").disabled = false;
   frozen = item;
+  crispBalls.forEach(ball => ball.classList.remove("is-popped"));
   hits = 0;
   hitsToShatter = Math.random() < .5 ? 14 : 15;
   damage = 0;
@@ -578,6 +606,7 @@ target.addEventListener("pointerdown", (event) => {
     return;
   }
   arena.classList.remove("is-freezing");
+  popCrispBallAt(event.clientX, event.clientY);
   if (!touches.size && currentPress.length) release(true);
   target.setPointerCapture(event.pointerId);
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
@@ -605,6 +634,7 @@ target.addEventListener("pointermove", (event) => {
   if (!point) return;
   point.x = event.clientX;
   point.y = event.clientY;
+  popCrispBallAt(event.clientX, event.clientY);
   if (!deformationFrame) deformationFrame = requestAnimationFrame(squeeze);
   if (Math.hypot(point.x - point.startX, point.y - point.startY) > 7) squeezeSound();
 });
@@ -636,6 +666,7 @@ target.addEventListener("click", (event) => {
   if (mode === "hammer") strike(x, y, true);
   else {
     if (touches.size) return;
+    popCrispBall(.5, .5);
     if (currentPress.length) release(true);
     target.classList.add("is-pressed");
     pressStartedAt = performance.now() - 320;
