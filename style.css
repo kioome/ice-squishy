@@ -629,3 +629,5 @@ img { max-width: 100%; }
 .material-milk-frog, .material-plush-frog { background: #fffcee; border-color: #f2e9ba; }
 
 .material-flower-gel { background: #f5f8fb; border-color: #dfebf2; }
+
+.material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.16) contrast(1.04) saturate(1.1); }
