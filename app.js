@@ -49,7 +49,7 @@ const materials = {
   "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
   "plush-frog": { name: "奶蛋冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
   "flower-gel": { name: "花片捏捏", image: "./assets/flower-gel-clear.webp", frozenImage: "./assets/flower-gel-clear.webp" },
-  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-gel-osmanthus.png", frozenImage: "./assets/crisp-gel-osmanthus.png" },
+  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-osmanthus-selected.webp", frozenImage: "./assets/crisp-osmanthus-base.webp" },
 };
 
 function materialSize(item, material) {
@@ -193,7 +193,7 @@ let initialPinchDistance = 0;
 let pressStartedAt = 0;
 let pressureIntensity = 1;
 const crispBalls = [...document.querySelectorAll(".crisp-ball")];
-const crispBallPositions = [[.35, .39], [.65, .39], [.50, .64]];
+const crispBallPositions = [[.28, .50], [.64, .31], [.58, .70]];
 
 function popCrispBall(x, y) {
   if (frozen !== "crisp-gel" || mode !== "squeeze") return;
