@@ -634,7 +634,7 @@ img { max-width: 100%; }
 
 .material-crisp-gel { background: #f2faff; border-color: #dceefa; }
 .arena[data-material="crisp-gel"] .frozen-filling { object-fit: cover; object-position: center; }
-.arena[data-material="crisp-gel"] .filling-glints { display: none; }
+.arena[data-material="crisp-gel"] .filling-glints, .arena[data-material="flower-gel"] .filling-glints { display: none; }
 .crisp-core { display: none; position: absolute; inset: 0; pointer-events: none; clip-path: circle(39% at 50% 50%); background: none; }
 .arena[data-material="crisp-gel"]:not(.is-shattered) .crisp-core { display: block; }
 .crisp-ball { position: absolute; width: 19%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: url("./assets/crisp-tangyuan.webp") center / contain no-repeat; filter: drop-shadow(0 3px 4px #6a8f9a60); }

@@ -49,7 +49,7 @@ const materials = {
   "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
   "plush-frog": { name: "奶蛋冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
   "flower-gel": { name: "花片捏捏", image: "./assets/flower-gel-clear.webp", frozenImage: "./assets/flower-gel-clear.webp" },
-  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-osmanthus-selected.webp", frozenImage: "./assets/crisp-osmanthus-clean.webp" },
+  "crisp-gel": { name: "脆皮白球捏捏", image: "./assets/crisp-osmanthus-selected.webp", frozenImage: "./assets/crisp-osmanthus-waves.webp" },
 };
 
 function materialSize(item, material) {
@@ -283,7 +283,7 @@ function drawDeformation(points) {
   $("squish-map").setAttribute("href", mapURL);
   $("squish-map-crisp").setAttribute("href", mapURL);
   $("bag-squish-map").setAttribute("href", mapURL);
-  iceContent.style.filter = frozen === "crisp-gel" ? "url(#squish-filter-crisp)" : "url(#squish-filter)";
+  iceContent.style.filter = (frozen === "crisp-gel" || frozen === "flower-gel") ? "url(#squish-filter-crisp)" : "url(#squish-filter)";
   if (bagged) bagImage.style.filter = "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)";
 }
 
