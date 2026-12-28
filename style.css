@@ -633,7 +633,8 @@ img { max-width: 100%; }
 .material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.08) saturate(1.08); }
 
 .material-crisp-gel { background: #f2faff; border-color: #dceefa; }
-.arena[data-material="crisp-gel"] .frozen-filling { object-fit: cover; object-position: center; }
+.arena[data-material="crisp-gel"] .frozen-filling { object-fit: cover; object-position: center; filter: brightness(1.18) contrast(.9) saturate(.94); }
+.material-crisp-gel .crisp-preview img { filter: brightness(1.18) contrast(.9) saturate(.94); }
 .arena[data-material="crisp-gel"] .filling-glints, .arena[data-material="flower-gel"] .filling-glints { display: none; }
 .crisp-core { display: none; position: absolute; inset: 0; pointer-events: none; clip-path: circle(39% at 50% 50%); background: none; }
 .arena[data-material="crisp-gel"]:not(.is-shattered) .crisp-core { display: block; }
