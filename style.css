@@ -640,17 +640,13 @@ img { max-width: 100%; }
 .crisp-core { display: none; position: absolute; inset: 0; pointer-events: none; clip-path: circle(39% at 50% 50%); background: none; }
 .arena[data-material="crisp-gel"]:not(.is-shattered) .crisp-core { display: block; }
 .crisp-ball { position: absolute; width: 19%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: url("./assets/crisp-tangyuan.webp") center / contain no-repeat; filter: drop-shadow(0 3px 4px #6a8f9a60); }
-.arena[data-material="crisp-gel"][data-mode="squeeze"] .ice-content::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--clay-dents, none);
-  mask-image: radial-gradient(circle at 50% 54%, #000 0 46%, transparent 61%);
-}
+.crisp-ball::after { content: ""; position: absolute; inset: 5%; border-radius: 50%; opacity: 0; background: radial-gradient(ellipse at 48% 46%, #9da9a236 0 16%, #c6d1c51c 32%, transparent 67%); box-shadow: inset 0 3px 6px #9ea9a22b; }
 .crisp-ball:nth-child(1) { left: 28%; top: 50%; }
 .crisp-ball:nth-child(2) { left: 64%; top: 31%; }
 .crisp-ball:nth-child(3) { left: 58%; top: 70%; }
+.crisp-ball.is-flattened { animation: crisp-flatten .48s cubic-bezier(.15,.68,.28,1) both; }
+.crisp-ball.is-flattened::after { opacity: 1; }
+@keyframes crisp-flatten { 0% { transform: translate(-50%, -50%) scale(1); } 48% { transform: translate(-50%, -50%) scale(1.12, .58); } 100% { transform: translate(-50%, -50%) scale(1.2, .48); filter: drop-shadow(0 2px 3px #6a8f9a55); } }
 
 .crisp-preview { width: 70px; height: 70px; position: relative; display: block; }
 .crisp-preview img { object-fit: cover; }

@@ -143,22 +143,18 @@ function updateArena() {
   arena.classList.toggle("is-bagged", bagged && mode === "squeeze");
   arena.classList.toggle("is-shattered", shattered);
   $("bag-controls").hidden = mode !== "squeeze";
-  $("feel-panel").hidden = mode !== "squeeze" || frozen === "crisp-gel";
+  $("feel-panel").hidden = mode !== "squeeze";
   arena.dataset.feel = feel;
   $("hammer-controls").hidden = mode !== "hammer";
   $("refreeze").hidden = !shattered;
   $("bag-toggle").setAttribute("aria-checked", String(bagged));
 
   const label = mode === "squeeze"
-    ? frozen === "crisp-gel"
-      ? "像揉泥一样按压，松手后凹痕会留下"
-      : (bagged ? "按住袋子捏一捏，听听沙沙声" : "长按或拖动冰块，试试手感")
+    ? (bagged ? "按住袋子捏一捏，听听沙沙声" : "长按或拖动冰块，试试手感")
     : (shattered ? "冰块已经碎啦" : "点敲不同的位置，让冰块慢慢裂开");
   hint.lastElementChild.textContent = label;
   setIcon(hint.firstElementChild, mode === "squeeze" ? (bagged ? "bag" : "hand") : "hammer");
-  target.setAttribute("aria-label", mode === "squeeze"
-    ? (frozen === "crisp-gel" ? "按压桂花汤圆" : "按住或拖动冰块")
-    : "敲击冰块");
+  target.setAttribute("aria-label", mode === "squeeze" ? "按住或拖动冰块" : "敲击冰块");
 
   $("hammer-progress").textContent = shattered
     ? "冰块敲碎了，可以重新冻一块"
@@ -247,48 +243,28 @@ let pressureIntensity = 1;
 const crispBalls = [...document.querySelectorAll(".crisp-ball")];
 const crispBallPositions = [[.28, .50], [.64, .31], [.58, .70]];
 
-const clayDents = [];
-
-function keepClayDents(presses) {
-  for (const point of presses) {
-    const depth = Math.min(1, pressureIntensity * point.strength);
-    let nearest;
-    let distance = Infinity;
-    for (const dent of clayDents) {
-      const gap = Math.hypot(point.x - dent.x, point.y - dent.y);
-      if (gap >= distance) continue;
-      nearest = dent;
+function popCrispBall(x, y) {
+  if (frozen !== "crisp-gel" || mode !== "squeeze") return;
+  let closest = -1;
+  let distance = .20;
+  crispBallPositions.forEach(([bx, by], index) => {
+    const ball = crispBalls[index];
+    const gap = Math.hypot(x - bx, y - by);
+    if (!ball.classList.contains("is-flattened") && gap < distance) {
+      closest = index;
       distance = gap;
     }
-    if (distance < .145 || clayDents.length === 12) {
-      // At capacity, reshape the nearest area instead of erasing an old dent.
-      if (distance >= .145) {
-        nearest.x += (point.x - nearest.x) * .16;
-        nearest.y += (point.y - nearest.y) * .16;
-      }
-      nearest.intensity = Math.max(nearest.intensity, depth);
-    } else {
-      clayDents.push({ x: point.x, y: point.y, intensity: depth, strength: 1 });
-    }
-  }
+  });
+  if (closest < 0) return;
+  crispBalls[closest].classList.add("is-flattened");
+  sound("crisp-pop");
+  const remaining = crispBalls.filter(ball => !ball.classList.contains("is-flattened")).length;
+  $("play-announcement").textContent = remaining ? `压扁一颗，还剩 ${remaining} 颗` : "三颗丸子都压扁啦，重新冻一块可以再玩";
 }
 
-function drawClayDents(dents) {
-  for (const [index, ball] of crispBalls.entries()) {
-    const [x, y] = crispBallPositions[index];
-    let depth = 0;
-    for (const dent of dents) {
-      depth = Math.max(depth, dent.intensity * Math.exp(-((x - dent.x) ** 2 + (y - dent.y) ** 2) / .018));
-    }
-    ball.style.transform = depth > .006 ? `translate(-50%, -50%) scale(${1 + depth * .09}, ${1 - depth * .33})` : "";
-  }
-  if (!dents.length) {
-    iceContent.style.removeProperty("--clay-dents");
-    return;
-  }
-  iceContent.style.setProperty("--clay-dents", dents.map(dent =>
-    `radial-gradient(ellipse 15% 12% at ${dent.x * 100}% ${dent.y * 100}%, rgba(108,73,25,${dent.intensity * .27}), rgba(131,91,36,${dent.intensity * .15}) 33%, transparent 69%)`
-  ).join(","));
+function popCrispBallAt(clientX, clientY) {
+  const rect = target.getBoundingClientRect();
+  popCrispBall((clientX - rect.left) / rect.width, (clientY - rect.top) / rect.height);
 }
 
 function drawDeformation(points) {
@@ -298,7 +274,6 @@ function drawDeformation(points) {
     $("bag-wrinkles").style.background = "";
     return;
   }
-  const clay = frozen === "crisp-gel" && mode === "squeeze";
   const touchScale = materials[frozen]?.touchScale ?? 1;
   $("bag-wrinkles").style.background = points.map(point => {
     const x = (point.x + .18) / 1.36 * 100;
@@ -319,7 +294,7 @@ function drawDeformation(points) {
         const dx = x / width * 1.7 - .35 - point.x;
         const dy = y / width * 1.7 - .35 - point.y;
         const distance = dx * dx + dy * dy;
-        const influence = Math.exp(-distance / ((clay ? .014 : .018) * touchScale * touchScale)) * intensity * point.strength;
+        const influence = Math.exp(-distance / (.018 * touchScale * touchScale)) * intensity * point.strength;
         // Sampling away from the fingertip pulls the surface into a local dimple.
         red += dx * influence * 210;
         green += dy * influence * 210;
@@ -327,17 +302,15 @@ function drawDeformation(points) {
         // the surface depth without drawing an opaque fingerprint over ice.
         const radius = Math.sqrt(distance);
         const ringWidth = .075 * touchScale;
-        const bulge = (clay ? .31 : 1) * Math.exp(-(((radius - .19 * touchScale) / ringWidth) ** 2)) * intensity * point.strength;
+        const bulge = Math.exp(-(((radius - .19 * touchScale) / ringWidth) ** 2)) * intensity * point.strength;
         red -= dx * bulge * 55;
         green -= dy * bulge * 35;
         green -= influence * 24 * touchScale;
         // Move the nearby edge inward and let the surface around it bulge.
         const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
         const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
-        if (!clay) {
-          if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
-          else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
-        }
+        if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
+        else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
         if (point.dragX || point.dragY) {
           const nearX = x / width * 1.7 - .35 - (point.startX + point.dragX * .55);
           const nearY = y / width * 1.7 - .35 - (point.startY + point.dragY * .55);
@@ -371,7 +344,7 @@ function drawDeformation(points) {
   $("squish-map").setAttribute("href", mapURL);
   $("bag-squish-map").setAttribute("href", bagMapURL);
   iceContent.style.filter = "url(#squish-filter)";
-  bagImage.style.filter = bagged ? "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)" : "";
+  if (bagged) bagImage.style.filter = "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)";
 }
 
 function moveDeformation() {
@@ -384,11 +357,11 @@ function moveDeformation() {
     startY: Math.max(0, Math.min(1, (point.startY - rect.top) / rect.height)),
     dragX: Math.max(bagged ? -.23 : -.46, Math.min(bagged ? .23 : .46, (point.x - point.startX) / rect.width)),
     dragY: Math.max(bagged ? -.23 : -.46, Math.min(bagged ? .23 : .46, (point.y - point.startY) / rect.height)),
-    strength: frozen === "crisp-gel" ? .92 : { soft: 1, slow: 1.15, springy: .78 }[feel]
+    strength: { soft: 1, slow: 1.15, springy: .78 }[feel]
       * Math.min(1.3, 1 + Math.hypot(point.x - point.startX, point.y - point.startY) / 240),
   }));
   renderPresses();
-  if (frozen !== "crisp-gel" && touches.size === 2 && initialPinchDistance) {
+  if (touches.size === 2 && initialPinchDistance) {
     const [first, second] = touches.values();
     const distance = Math.hypot(first.x - second.x, first.y - second.y);
     const compression = Math.max(0, Math.min(.3, (initialPinchDistance - distance) / rect.width * .7)) * (materials[frozen]?.touchScale ?? 1);
@@ -398,12 +371,6 @@ function moveDeformation() {
 }
 
 function renderPresses(now = performance.now()) {
-  if (frozen === "crisp-gel" && mode === "squeeze") {
-    keepClayDents(currentPress);
-    drawClayDents(clayDents);
-    drawDeformation(clayDents);
-    return;
-  }
   const points = currentPress.map(point => ({ ...point, intensity: pressureIntensity }));
   recoveringPresses = recoveringPresses.filter(recovery => {
     if (recovery.playBagRelease && now >= recovery.start) {
@@ -427,7 +394,7 @@ function renderPresses(now = performance.now()) {
 }
 
 function startRecovery(points) {
-  if (!points.length || frozen === "crisp-gel") return;
+  if (!points.length) return;
   const now = performance.now();
   const slow = feel === "slow";
   const hold = slow && !reduceMotion.matches
@@ -451,7 +418,6 @@ function release(holdAtBottom = false) {
   iceBody.style.removeProperty("--stretch");
   iceBody.style.removeProperty("--squash");
   cancelAnimationFrame(deformationFrame);
-  deformationFrame = undefined;
   if (holdAtBottom === true) startRecovery(currentPress);
   else if (holdAtBottom !== "cancel") {
     recoveringPresses = [];
@@ -467,9 +433,7 @@ function freeze(item, announce = true) {
   clearTimeout(refreezeTimer);
   $("refreeze").disabled = false;
   frozen = item;
-  clayDents.length = 0;
-  drawClayDents(clayDents);
-  drawDeformation(clayDents);
+  crispBalls.forEach(ball => ball.classList.remove("is-flattened"));
   hits = 0;
   hitsToShatter = Math.random() < .5 ? 14 : 15;
   damage = 0;
@@ -516,7 +480,6 @@ function changeMode(nextMode) {
   if (mode === nextMode) return;
   mode = nextMode;
   release();
-  if (frozen === "crisp-gel" && mode === "hammer") drawClayDents([]);
   if (mode === "squeeze" && hits > 0) freeze(frozen, false);
   document.querySelectorAll(".mode").forEach((button) => {
     const active = button.dataset.mode === mode;
@@ -685,7 +648,7 @@ function squeezeSound() {
   const now = performance.now();
   if (now - lastSqueeze < 650) return;
   lastSqueeze = now;
-  sound(!bagged ? "squeeze" : feel === "slow" || frozen === "crisp-gel" ? "bag-slow-press" : "bag");
+  sound(!bagged ? "squeeze" : feel === "slow" ? "bag-slow-press" : "bag");
 }
 
 function squeeze() {
@@ -704,6 +667,7 @@ target.addEventListener("pointerdown", (event) => {
     return;
   }
   arena.classList.remove("is-freezing");
+  popCrispBallAt(event.clientX, event.clientY);
   if (!touches.size && currentPress.length) release(true);
   target.setPointerCapture(event.pointerId);
   touches.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
@@ -713,7 +677,7 @@ target.addEventListener("pointerdown", (event) => {
     squeeze();
     lastSqueeze = -Infinity;
     squeezeSound();
-    if (frozen !== "crisp-gel" && (!bagged || feel !== "slow")) holdTimer = window.setInterval(() => {
+    if (!bagged || feel !== "slow") holdTimer = window.setInterval(() => {
       const primary = touches.values().next().value;
       if (!primary) return;
       squeezeSound();
@@ -731,6 +695,7 @@ target.addEventListener("pointermove", (event) => {
   if (!point) return;
   point.x = event.clientX;
   point.y = event.clientY;
+  popCrispBallAt(event.clientX, event.clientY);
   if (!deformationFrame) deformationFrame = requestAnimationFrame(squeeze);
   if (Math.hypot(point.x - point.startX, point.y - point.startY) > 7) squeezeSound();
 });
@@ -762,13 +727,14 @@ target.addEventListener("click", (event) => {
   if (mode === "hammer") strike(x, y, true);
   else {
     if (touches.size) return;
+    popCrispBall(.5, .5);
     if (currentPress.length) release(true);
     target.classList.add("is-pressed");
     pressStartedAt = performance.now() - 320;
     pressureIntensity = 1;
-    currentPress = [{ x: .5, y: .5, strength: frozen === "crisp-gel" ? .92 : { soft: 1, slow: 1.15, springy: .78 }[feel] }];
+    currentPress = [{ x: .5, y: .5, strength: { soft: 1, slow: 1.15, springy: .78 }[feel] }];
     renderPresses();
-    sound(!bagged ? "squeeze" : feel === "slow" || frozen === "crisp-gel" ? "bag-slow-press" : "bag");
+    sound(!bagged ? "squeeze" : feel === "slow" ? "bag-slow-press" : "bag");
     keyboardReleaseTimer = window.setTimeout(() => release(true), 160);
   }
 });
@@ -786,7 +752,6 @@ $("bag-toggle").addEventListener("click", () => {
   release();
   bagged = !bagged;
   updateArena();
-  if (frozen === "crisp-gel") renderPresses();
   if (bagged) sound("bag");
 });
 for (const button of document.querySelectorAll(".mode")) {
