@@ -235,45 +235,63 @@ function drawDeformation(points) {
   }).join(",");
   const width = displacementCanvas.width;
   const map = displacementContext.createImageData(width, width);
+  const samples = points.map(point => {
+    const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
+    const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
+    const towardCenter = point.dragX * (.5 - point.startX) + point.dragY * (.5 - point.startY) > 0;
+    return { ...point, horizontal, edgePressure, carryStrength: towardCenter ? .52 : .16 };
+  });
+  function sampleDeformation(sampleX, sampleY) {
+    let red = 0;
+    let green = 0;
+    for (const point of samples) {
+      const { intensity } = point;
+      const dx = sampleX - point.x;
+      const dy = sampleY - point.y;
+      const distance = dx * dx + dy * dy;
+      const influence = Math.exp(-distance / (.018 * touchScale * touchScale)) * intensity * point.strength;
+      // Sampling away from the fingertip pulls the surface into a local dimple.
+      red += dx * influence * 210;
+      green += dy * influence * 210;
+      const radius = Math.sqrt(distance);
+      const ringWidth = .075 * touchScale;
+      const bulge = Math.exp(-(((radius - .19 * touchScale) / ringWidth) ** 2)) * intensity * point.strength;
+      red -= dx * bulge * 55;
+      green -= dy * bulge * 35;
+      green -= influence * 24 * touchScale;
+      if (point.horizontal) red += Math.sign(point.x - .5) * influence * 32 * point.edgePressure;
+      else green += Math.sign(point.y - .5) * influence * 32 * point.edgePressure;
+      if (point.dragX || point.dragY) {
+        const nearX = sampleX - (point.startX + point.dragX * .55);
+        const nearY = sampleY - (point.startY + point.dragY * .55);
+        const baseX = sampleX - point.startX;
+        const baseY = sampleY - point.startY;
+        const carry = Math.exp(-(baseX * baseX + baseY * baseY) / .22) * intensity * point.carryStrength;
+        red -= point.dragX * 255 * carry;
+        green -= point.dragY * 255 * carry;
+        const grip = Math.exp(-(nearX * nearX + nearY * nearY) / (.07 * touchScale * touchScale));
+        red -= point.dragX * 255 * .48 * touchScale * grip * intensity;
+        green -= point.dragY * 255 * .48 * touchScale * grip * intensity;
+      }
+    }
+    return [red, green];
+  }
   for (let y = 0; y < width; y++) {
     for (let x = 0; x < width; x++) {
-      let red = 128;
-      let green = 128;
-      for (const point of points) {
-        const { intensity } = point;
-        const dx = x / width * 1.7 - .35 - point.x;
-        const dy = y / width * 1.7 - .35 - point.y;
-        const distance = dx * dx + dy * dy;
-        const influence = Math.exp(-distance / (.018 * touchScale * touchScale)) * intensity * point.strength;
-        // Sampling away from the fingertip pulls the surface into a local dimple.
-        red += dx * influence * 210;
-        green += dy * influence * 210;
-        // A soft downward press and a broader, outward cushion around it give
-        // the surface depth without drawing an opaque fingerprint over ice.
-        const radius = Math.sqrt(distance);
-        const ringWidth = .075 * touchScale;
-        const bulge = Math.exp(-(((radius - .19 * touchScale) / ringWidth) ** 2)) * intensity * point.strength;
-        red -= dx * bulge * 55;
-        green -= dy * bulge * 35;
-        green -= influence * 24 * touchScale;
-        // Move the nearby edge inward and let the surface around it bulge.
-        const horizontal = Math.abs(point.x - .5) >= Math.abs(point.y - .5);
-        const edgePressure = Math.max(0, Math.min(1, (Math.max(Math.abs(point.x - .5), Math.abs(point.y - .5)) - .12) / .25));
-        if (horizontal) red += Math.sign(point.x - .5) * influence * 32 * edgePressure;
-        else green += Math.sign(point.y - .5) * influence * 32 * edgePressure;
-        if (point.dragX || point.dragY) {
-          const nearX = x / width * 1.7 - .35 - (point.startX + point.dragX * .55);
-          const nearY = y / width * 1.7 - .35 - (point.startY + point.dragY * .55);
-          // The grabbed corner follows the finger, while the pull falls away
-          // quickly across the rest of the object.
-          const grip = Math.exp(-(nearX * nearX + nearY * nearY) / (.07 * touchScale * touchScale));
-          red -= point.dragX * 255 * .48 * touchScale * grip * intensity;
-          green -= point.dragY * 255 * .48 * touchScale * grip * intensity;
-        }
+      const originX = x / width * 1.7 - .35;
+      const originY = y / width * 1.7 - .35;
+      let sampleX = originX;
+      let sampleY = originY;
+      // Trace a smooth flow through the deformation field. A direct offset can
+      // fold back on itself and display the same artwork twice during a pull.
+      for (let step = 0; step < 4; step++) {
+        const [red, green] = sampleDeformation(sampleX, sampleY);
+        sampleX += red / (255 * 4);
+        sampleY += green / (255 * 4);
       }
       const index = (y * width + x) * 4;
-      map.data[index] = red;
-      map.data[index + 1] = green;
+      map.data[index] = 128 + (sampleX - originX) * 255;
+      map.data[index + 1] = 128 + (sampleY - originY) * 255;
       map.data[index + 2] = 128;
       map.data[index + 3] = 255;
     }
@@ -281,9 +299,8 @@ function drawDeformation(points) {
   displacementContext.putImageData(map, 0, 0);
   const mapURL = displacementCanvas.toDataURL();
   $("squish-map").setAttribute("href", mapURL);
-  $("squish-map-crisp").setAttribute("href", mapURL);
   $("bag-squish-map").setAttribute("href", mapURL);
-  iceContent.style.filter = (frozen === "crisp-gel" || frozen === "flower-gel") ? "url(#squish-filter-crisp)" : "url(#squish-filter)";
+  iceContent.style.filter = "url(#squish-filter)";
   if (bagged) bagImage.style.filter = "url(#bag-squish-filter) drop-shadow(0 1px 1px #397ab77a) drop-shadow(0 5px 6px #3272c438)";
 }
 
