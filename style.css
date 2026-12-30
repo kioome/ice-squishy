@@ -632,6 +632,9 @@ img { max-width: 100%; }
 
 .material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.08) saturate(1.08); }
 
+.material-earth-gel { background: #eaf8f8; border-color: #d7edf2; }
+.arena[data-material="earth-gel"] .filling-glints { display: none; }
+
 .material-seal-gel { background: #eef8ff; border-color: #daedf7; }
 .material-seal-gel img,
 .arena[data-material="seal-gel"] .frozen-filling {

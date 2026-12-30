@@ -48,7 +48,22 @@ const materials = {
   tanghulu: { name: "水果糖葫芦冰块", image: "./assets/tanghulu.webp?v=15", frozenImage: "./assets/frozen-tanghulu.webp?v=15", touchScale: .58 },
   "milk-frog": { name: "奶蛙冰块", image: "./assets/milk-frog.webp", frozenImage: "./assets/frozen-milk-frog.webp" },
   "plush-frog": { name: "奶蛋冰块", image: "./assets/plush-frog.webp", frozenImage: "./assets/frozen-plush-frog.webp" },
-  "seal-gel": { name: "海豹捏捏", image: "./assets/seal-gel.webp?v=70", frozenImage: "./assets/seal-gel.webp?v=70", touchScale: 1.05 },
+  "seal-gel": {
+    name: "海豹捏捏",
+    image: "./assets/seal-gel.webp?v=70",
+    frozenImage: "./assets/seal-gel.webp?v=70",
+    touchScale: 1.05,
+    squeezeHint: "按住或拖动海豹，看看水纹怎么变",
+    squeezeLabel: "按住或拖动海豹",
+  },
+  "earth-gel": {
+    name: "地球捏捏",
+    image: "./assets/earth-gel.webp",
+    frozenImage: "./assets/earth-gel.webp",
+    touchScale: 1.04,
+    squeezeHint: "按住或拖动地球，看看海洋和大陆怎么变",
+    squeezeLabel: "按住或拖动地球",
+  },
   "flower-gel": { name: "花片捏捏", image: "./assets/flower-gel-clear.webp", frozenImage: "./assets/flower-gel-clear.webp" },
   "crisp-gel": { name: "桂花汤圆", image: "./assets/crisp-osmanthus-selected.webp", frozenImage: "./assets/crisp-osmanthus-waves.webp" },
 };
@@ -203,15 +218,14 @@ function updateArena() {
   $("refreeze").hidden = !shattered;
   $("bag-toggle").setAttribute("aria-checked", String(bagged));
 
+  const material = materials[frozen];
   const label = mode === "squeeze"
-    ? frozen === "seal-gel"
-      ? "按住或拖动海豹，看看水纹怎么变"
-      : (bagged ? "按住袋子捏一捏，听听沙沙声" : "长按或拖动冰块，试试手感")
+    ? material?.squeezeHint ?? (bagged ? "按住袋子捏一捏，听听沙沙声" : "长按或拖动冰块，试试手感")
     : (shattered ? "冰块已经碎啦" : "点敲不同的位置，让冰块慢慢裂开");
   hint.lastElementChild.textContent = label;
   setIcon(hint.firstElementChild, mode === "squeeze" ? (bagged ? "bag" : "hand") : "hammer");
   target.setAttribute("aria-label", mode === "squeeze"
-    ? (frozen === "seal-gel" ? "按住或拖动海豹" : "按住或拖动冰块")
+    ? material?.squeezeLabel ?? "按住或拖动冰块"
     : "敲击冰块");
 
   $("hammer-progress").textContent = shattered
