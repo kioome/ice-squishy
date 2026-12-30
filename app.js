@@ -110,15 +110,68 @@ function createFrozenOffThread(image) {
   }).catch(() => createFrozenImage(image, { includeMetrics: true }));
 }
 
-// Decode preset artwork in idle time so the first switch does not wait for it.
-const preloadedImages = [];
+const emptyFilling = $("frozen-filling");
+let stageFilling = emptyFilling;
+let fillingVersion = 0;
+const presetArtwork = new Map();
+
+function prepareArtwork(src, cache, priority = "low") {
+  let image = cache ? presetArtwork.get(src) : null;
+  if (image) {
+    if (priority === "high") image.fetchPriority = "high";
+    return image;
+  }
+  image = new Image();
+  image.id = "frozen-filling";
+  image.className = "frozen-filling";
+  image.alt = "";
+  image.draggable = false;
+  image.decoding = "async";
+  image.fetchPriority = priority;
+  if (cache) {
+    presetArtwork.set(src, image);
+    image.addEventListener("error", () => {
+      if (presetArtwork.get(src) === image) presetArtwork.delete(src);
+    }, { once: true });
+  }
+  image.src = src;
+  return image;
+}
+
+function replaceFilling(next) {
+  if (next === stageFilling) return;
+  stageFilling.replaceWith(next);
+  stageFilling = next;
+}
+
+function showFilling(item, material) {
+  const version = ++fillingVersion;
+  if (!material.image) {
+    replaceFilling(emptyFilling);
+    return;
+  }
+
+  const cache = !item.startsWith("custom-");
+  const fullSource = material.frozenImage || material.image;
+  const fullImage = prepareArtwork(fullSource, cache, "high");
+  if (fullSource === material.image || (fullImage.complete && fullImage.naturalWidth)) {
+    replaceFilling(fullImage);
+    return;
+  }
+
+  // Mount only this material's thumbnail while its full image is decoding.
+  replaceFilling(prepareArtwork(material.image, cache, "high"));
+  fullImage.decode().then(() => {
+    if (version === fillingVersion) replaceFilling(fullImage);
+  }).catch(() => {});
+}
+
+// Keep preset images ready for the first tap without delaying startup.
 function preloadMaterials() {
-  for (const material of Object.values(materials)) {
-    if (!material.frozenImage) continue;
-    const image = new Image();
-    preloadedImages.push(image);
-    image.src = material.frozenImage;
-    image.decode().catch(() => {});
+  for (const [item, material] of Object.entries(materials)) {
+    if (!item.startsWith("custom-") && material.frozenImage) {
+      prepareArtwork(material.frozenImage, true).decode().catch(() => {});
+    }
   }
 }
 if ("requestIdleCallback" in window) requestIdleCallback(preloadMaterials, { timeout: 1800 });
@@ -179,10 +232,11 @@ function selectMaterial(item) {
 }
 
 function showMaterial(item) {
+  if (!materials[item]) return;
   selectMaterial(item);
-  freeze(item);
+  freeze(item, { animate: false });
   if (window.matchMedia("(max-width: 830px)").matches) {
-    arena.scrollIntoView({ behavior: reduceMotion.matches ? "instant" : "smooth", block: "center" });
+    arena.scrollIntoView({ behavior: "instant", block: "center" });
   }
 }
 
@@ -433,7 +487,25 @@ function release(holdAtBottom = false) {
   renderPresses();
 }
 
-function freeze(item, announce = true) {
+function updateFrozenArtwork(item, material) {
+  const crackMask = material.frozenImage || material.image || "./assets/ice.webp";
+  $("cracks").style.setProperty("--crack-mask", 'url("' + crackMask + '")');
+  $("cracks").style.setProperty("--crack-size", materialSize(item, material));
+  $("cracks").style.setProperty("--crack-offset", material.image ? "4%" : "0%");
+  $("frozen-object").hidden = !material.image;
+  arena.classList.toggle("has-frozen-object", Boolean(material.image));
+  arena.classList.toggle("has-frozen-image", Boolean(material.frozenImage));
+  arena.classList.toggle("has-custom-frozen", item.startsWith("custom-") && Boolean(material.frozenImage));
+  if (material.image) {
+    $("frozen-object").style.setProperty("--frozen-mask", 'url("' + material.image + '")');
+    $("filling-glints").style.setProperty("--frozen-mask", 'url("' + (material.frozenImage || material.image) + '")');
+  }
+  showFilling(item, material);
+}
+
+function freeze(item, { announce = true, animate = announce } = {}) {
+  const material = materials[item];
+  if (!material) return;
   release();
   clearTimeout(refreezeTimer);
   $("refreeze").disabled = false;
@@ -445,23 +517,8 @@ function freeze(item, announce = true) {
   shattered = false;
   impactPoints = [];
   $("cracks").replaceChildren();
-  const material = materials[item];
   arena.dataset.material = item.startsWith("custom-") ? "custom" : item;
-  const filling = $("frozen-filling");
-  const crackMask = material.frozenImage || material.image || "./assets/ice.webp";
-  $("cracks").style.setProperty("--crack-mask", 'url("' + crackMask + '")');
-  $("cracks").style.setProperty("--crack-size", materialSize(item, material));
-  $("cracks").style.setProperty("--crack-offset", material.image ? "4%" : "0%");
-  $("frozen-object").hidden = !material.image;
-  arena.classList.toggle("has-frozen-object", Boolean(material.image));
-  arena.classList.toggle("has-frozen-image", Boolean(material.frozenImage));
-  arena.classList.toggle("has-custom-frozen", item.startsWith("custom-") && Boolean(material.frozenImage));
-  if (material.image) {
-    filling.src = material.frozenImage || material.image;
-    $("frozen-object").style.setProperty("--frozen-mask", 'url("' + material.image + '")');
-    $("filling-glints").style.setProperty("--frozen-mask", 'url("' + (material.frozenImage || material.image) + '")');
-  }
-  else filling.removeAttribute("src");
+  updateFrozenArtwork(item, material);
   $("specimen").textContent = material.name;
   effects.replaceChildren();
   hammerTool.classList.remove("is-striking");
@@ -470,12 +527,14 @@ function freeze(item, announce = true) {
   arena.classList.remove("is-freezing");
   clearTimeout(freezeTimer);
 
-  if (announce) {
+  if (animate) {
     void arena.offsetWidth;
     arena.classList.add("is-freezing");
     freezeTimer = window.setTimeout(() => arena.classList.remove("is-freezing"), 680);
     const area = arena.getBoundingClientRect();
     particles(area.left + area.width / 2, area.top + area.height * 0.48, 17, 115);
+  }
+  if (announce) {
     $("play-announcement").textContent = material.name + "冻好啦";
     sound("freeze");
   }
@@ -485,7 +544,7 @@ function changeMode(nextMode) {
   if (mode === nextMode) return;
   mode = nextMode;
   release();
-  if (mode === "squeeze" && hits > 0) freeze(frozen, false);
+  if (mode === "squeeze" && hits > 0) freeze(frozen, { announce: false });
   document.querySelectorAll(".mode").forEach((button) => {
     const active = button.dataset.mode === mode;
     button.classList.toggle("is-active", active);
@@ -763,6 +822,12 @@ for (const button of document.querySelectorAll(".mode")) {
   button.addEventListener("click", () => changeMode(button.dataset.mode));
 }
 for (const button of document.querySelectorAll(".material[data-item]")) {
+  const warmArtwork = () => {
+    const material = materials[button.dataset.item];
+    if (material.frozenImage) prepareArtwork(material.frozenImage, true, "high");
+  };
+  button.addEventListener("pointerenter", warmArtwork, { once: true });
+  button.addEventListener("focus", warmArtwork, { once: true });
   button.addEventListener("click", () => showMaterial(button.dataset.item));
 }
 for (const id of ["stage-reset", "refreeze"]) {
@@ -874,18 +939,8 @@ async function refreshLibrary() {
     $("library-count").textContent = items.length + " / " + libraryLimit;
     $("library-empty").hidden = items.length > 0;
     if (!materials[selection]) selection = "ice";
-    if (!materials[frozen]) freeze("ice", false);
-    else if (frozen.startsWith("custom-")) {
-      const current = materials[frozen];
-      const frozenImage = current.frozenImage || current.image;
-      $("frozen-filling").src = frozenImage;
-      arena.classList.toggle("has-frozen-image", Boolean(current.frozenImage));
-      arena.classList.toggle("has-custom-frozen", Boolean(current.frozenImage));
-      $("cracks").style.setProperty("--crack-mask", 'url("' + frozenImage + '")');
-      $("cracks").style.setProperty("--crack-size", materialSize(frozen, current));
-      $("frozen-object").style.setProperty("--frozen-mask", 'url("' + materials[frozen].image + '")');
-      $("filling-glints").style.setProperty("--frozen-mask", 'url("' + frozenImage + '")');
-    }
+    if (!materials[frozen]) freeze("ice", { announce: false });
+    else if (frozen.startsWith("custom-")) updateFrozenArtwork(frozen, materials[frozen]);
     selectMaterial(selection);
     oldURLs.forEach(url => URL.revokeObjectURL(url));
     libraryError(rendered.includes(null) ? "部分素材的精细冰层加载失败，已显示基础冰层。可以刷新页面重试。" : "");
@@ -914,4 +969,4 @@ const editor = connectCutout(async (item) => {
 void refreshLibrary();
 
 updateSound();
-freeze("ice", false);
+freeze("ice", { announce: false });
