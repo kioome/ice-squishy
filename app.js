@@ -256,7 +256,13 @@ function popCrispBall(x, y) {
     }
   });
   if (closest < 0) return;
-  crispBalls[closest].classList.add("is-flattened");
+  const ball = crispBalls[closest];
+  const [centerX, centerY] = crispBallPositions[closest];
+  const dentX = Math.max(28, Math.min(72, 50 + (x - centerX) / .19 * 100));
+  const dentY = Math.max(28, Math.min(72, 50 + (y - centerY) / .19 * 100));
+  ball.style.setProperty("--dent-x", dentX + "%");
+  ball.style.setProperty("--dent-y", dentY + "%");
+  ball.classList.add("is-flattened");
   sound("crisp-pop");
   const remaining = crispBalls.filter(ball => !ball.classList.contains("is-flattened")).length;
   $("play-announcement").textContent = remaining ? `压扁一颗，还剩 ${remaining} 颗` : "三颗丸子都压扁啦，重新冻一块可以再玩";
@@ -433,7 +439,11 @@ function freeze(item, announce = true) {
   clearTimeout(refreezeTimer);
   $("refreeze").disabled = false;
   frozen = item;
-  crispBalls.forEach(ball => ball.classList.remove("is-flattened"));
+  crispBalls.forEach(ball => {
+    ball.classList.remove("is-flattened");
+    ball.style.removeProperty("--dent-x");
+    ball.style.removeProperty("--dent-y");
+  });
   hits = 0;
   hitsToShatter = Math.random() < .5 ? 14 : 15;
   damage = 0;
