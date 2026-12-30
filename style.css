@@ -633,6 +633,16 @@ img { max-width: 100%; }
 .material-flower-gel img, .arena[data-material="flower-gel"] .frozen-filling { filter: brightness(1.08) saturate(1.08); }
 
 .material-seal-gel { background: #eef8ff; border-color: #daedf7; }
+.material-seal-gel img,
+.arena[data-material="seal-gel"] .frozen-filling {
+  --seal-opacity-mask:
+    radial-gradient(ellipse 5% 5% at 38.5% 40.5%, #000 46%, transparent 96%),
+    radial-gradient(ellipse 5% 5% at 61.1% 40.5%, #000 46%, transparent 96%),
+    radial-gradient(ellipse 13% 10% at 50% 45%, #000 50%, transparent 95%),
+    radial-gradient(circle closest-side at 50% 52%, #000b 73%, #000d 86%);
+  -webkit-mask-image: var(--seal-opacity-mask);
+  mask-image: var(--seal-opacity-mask);
+}
 .arena[data-material="seal-gel"] .filling-glints { display: none; }
 .arena[data-material="seal-gel"] .frozen-object { filter: drop-shadow(0 6px 8px #3677a735); }
 .arena[data-material="seal-gel"].is-bagged .bag-image { display: none; }
