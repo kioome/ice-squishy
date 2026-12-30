@@ -635,7 +635,7 @@ img { max-width: 100%; }
 .material-seal-gel { background: #eef8ff; border-color: #daedf7; }
 .arena[data-material="seal-gel"] .filling-glints { display: none; }
 .arena[data-material="seal-gel"] .frozen-object { filter: drop-shadow(0 6px 8px #3677a735); }
-.arena[data-material="seal-gel"].is-bagged .bag-image { opacity: .22; }
+.arena[data-material="seal-gel"].is-bagged .bag-image { display: none; }
 
 .material-crisp-gel { background: #f2faff; border-color: #dceefa; }
 .arena[data-material="crisp-gel"] .frozen-filling { object-fit: cover; object-position: center; filter: brightness(1.42) saturate(1.2); opacity: .55; }
