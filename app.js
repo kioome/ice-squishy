@@ -58,8 +58,8 @@ const materials = {
   },
   "earth-gel": {
     name: "地球捏捏",
-    image: "./assets/earth-gel.webp?v=74",
-    frozenImage: "./assets/earth-gel.webp?v=74",
+    image: "./assets/earth-gel.webp?v=75",
+    frozenImage: "./assets/earth-gel.webp?v=75",
     touchScale: 1.04,
     squeezeHint: "按住或拖动地球，看看海洋和大陆怎么变",
     squeezeLabel: "按住或拖动地球",

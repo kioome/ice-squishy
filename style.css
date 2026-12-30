@@ -634,6 +634,33 @@ img { max-width: 100%; }
 
 .material-earth-gel { background: #eaf8f8; border-color: #d7edf2; }
 .arena[data-material="earth-gel"] .filling-glints { display: none; }
+.arena.has-frozen-image[data-material="earth-gel"] .ice-shell {
+  display: block;
+  inset: -3.5%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 19% 12%, #f9ffffd9, transparent 42%),
+    radial-gradient(ellipse at 78% 91%, #78c1e7ae, transparent 49%),
+    radial-gradient(circle closest-side, #bfebfa52 66%, #c9f3fff0 91%, #f2fefff5 98%);
+  -webkit-mask: none;
+  mask: none;
+  border: 1px solid #a2d7edc4;
+  box-shadow: inset 0 0 11px #f9ffffec, 0 3px 11px #569dc849;
+  opacity: 1;
+}
+.arena[data-material="earth-gel"] .frozen-object::after {
+  content: "";
+  position: absolute;
+  inset: -3.5%;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 236deg, #d1f1ff36 0%, #fffef4c4 23%, #91d4ef0d 37%, #b6e7fb89 57%, #f9ffff26 80%, #d1f1ff36 100%),
+    radial-gradient(circle, transparent 87%, #b4eaff36 93%, #edfcff97 100%);
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 83%, #0009 93%, #000 99%);
+  mask-image: radial-gradient(circle closest-side, transparent 83%, #0009 93%, #000 99%);
+}
+.arena[data-material="earth-gel"].is-bagged .bag-image { opacity: .20; }
 
 .material-seal-gel { background: #eef8ff; border-color: #daedf7; }
 .material-seal-gel img,
